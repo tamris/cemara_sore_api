@@ -70,8 +70,9 @@ class AuthController extends Controller
             ], 403);
         }
 
-        // Revoke older tokens for clean session if needed
+        // Revoke older tokens for the same device to keep personal_access_tokens clean
         $deviceName = $request->input('device_name', 'Flutter-POS-Mobile');
+        $user->tokens()->where('name', $deviceName)->delete();
         $token = $user->createToken($deviceName)->plainTextToken;
 
         // Check for active cashier shift
@@ -147,7 +148,10 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()?->currentAccessToken();
+        if ($token && method_exists($token, 'delete')) {
+            $token->delete();
+        }
 
         return response()->json([
             'success' => true,

@@ -14,22 +14,26 @@ use App\Http\Controllers\Api\HppApiController;
 use App\Http\Controllers\Api\IngredientApiController;
 use App\Http\Controllers\Api\CustomerApiController;
 
+// Public Midtrans Webhook Notification (stateless API route)
+Route::post('/midtrans/notification', [\App\Http\Controllers\MidtransCallbackController::class, 'handle'])->name('midtrans.notification');
+
 // Public Telegram Bot Webhook (Realtime Bot)
 Route::post('/telegram/webhook', [TelegramWebhookController::class, 'handleWebhook']);
-Route::get('/telegram/webhook-info', [TelegramWebhookController::class, 'getWebhookInfo']);
 
 // Public Telegram Owner Bot Webhook (Executive & Reporting Bot)
 Route::post('/telegram/owner/webhook', [TelegramOwnerWebhookController::class, 'handleWebhook']);
-Route::get('/telegram/owner/webhook-info', [TelegramOwnerWebhookController::class, 'getWebhookInfo']);
 
 // Public Auth routes
 Route::prefix('auth')->group(function () {
     Route::get('/cashiers', [AuthController::class, 'getCashiers']);
-    Route::post('/pin-login', [AuthController::class, 'pinLogin']);
+    Route::post('/pin-login', [AuthController::class, 'pinLogin'])->middleware('throttle:10,1');
 });
 
 // Protected Admin / Owner routes
-Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'admin'])->prefix('admin')->group(function () {
+    // Telegram Webhook Info (Admin only)
+    Route::get('/telegram/webhook-info', [TelegramWebhookController::class, 'getWebhookInfo']);
+    Route::get('/telegram/owner/webhook-info', [TelegramOwnerWebhookController::class, 'getWebhookInfo']);
     // 1. Live Financial & Operational Dashboard
     Route::get('/dashboard', [AdminApiController::class, 'dashboard']);
 
@@ -127,7 +131,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 });
 
 // Protected POS & Apps routes
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     // Auth info & logout
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);

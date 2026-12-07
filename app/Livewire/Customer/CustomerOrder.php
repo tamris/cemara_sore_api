@@ -529,6 +529,72 @@ class CustomerOrder extends Component
 
         DB::beginTransaction();
         try {
+            // SECURITY: Selalu hitung ulang harga produk, addon, pajak, dan total langsung dari DB
+            // untuk mencegah manipulasi state cart Livewire dari sisi klien.
+            $verifiedItems = [];
+            $verifiedSubtotal = 0.0;
+
+            foreach ($this->cart as $item) {
+                $productId = (int) ($item['id'] ?? 0);
+                $quantity = max(1, (int) ($item['quantity'] ?? 1));
+
+                $product = Product::active()
+                    ->whereHas('category', fn ($q) => $q->where('is_active', true))
+                    ->find($productId);
+
+                if (!$product) {
+                    DB::rollBack();
+                    $this->dispatch('alert', type: 'error', message: 'Salah satu menu di keranjang sudah tidak tersedia. Silakan perbarui keranjang Anda.');
+                    return;
+                }
+
+                $verifiedAddons = [];
+                $addonPriceSum = 0.0;
+                $addonCostSum = 0.0;
+
+                if (!empty($item['addons']) && is_array($item['addons'])) {
+                    $addonIds = array_values(array_filter(array_map(
+                        fn ($a) => is_array($a) ? (int) ($a['id'] ?? 0) : 0,
+                        $item['addons']
+                    )));
+
+                    if (!empty($addonIds)) {
+                        $dbAddons = Addon::active()->whereIn('id', $addonIds)->get();
+                        foreach ($dbAddons as $addon) {
+                            $addonPrice = (float) $addon->price;
+                            $addonPriceSum += $addonPrice;
+                            $addonCostSum += (float) ($addon->harga_beli ?? 0);
+                            $verifiedAddons[] = [
+                                'id' => $addon->id,
+                                'name' => $addon->name,
+                                'price' => $addonPrice,
+                            ];
+                        }
+                    }
+                }
+
+                $unitPrice = (float) $product->price + $addonPriceSum;
+                $unitCost = (float) ($product->harga_beli ?? 0) + $addonCostSum;
+                $lineSubtotal = $unitPrice * $quantity;
+                $lineProfit = ($unitPrice - $unitCost) * $quantity;
+
+                $verifiedSubtotal += $lineSubtotal;
+                $verifiedItems[] = [
+                    'product_id' => $product->id,
+                    'quantity' => $quantity,
+                    'price' => $unitPrice,
+                    'harga_beli' => $unitCost,
+                    'subtotal' => $lineSubtotal,
+                    'profit' => $lineProfit,
+                    'notes' => isset($item['notes']) ? mb_substr((string) $item['notes'], 0, 255) : null,
+                    'addons' => !empty($verifiedAddons) ? $verifiedAddons : null,
+                ];
+            }
+
+            $taxRate = (float) ($setting->tax_percentage ?? 0);
+            $verifiedTax = ($verifiedSubtotal * $taxRate) / 100;
+            $verifiedTotal = $verifiedSubtotal + $verifiedTax;
+
             // Create Transaction as self-order linked to the active cashier shift
             $transaction = Transaction::create([
                 'shift_id' => $activeShift->id,
@@ -537,10 +603,10 @@ class CustomerOrder extends Component
                 'table_number' => $this->orderType === 'dine_in' ? $this->tableNumber : null,
                 'customer_name' => $this->customerName,
                 'customer_phone' => $this->customerPhone ?: null,
-                'subtotal' => (float) $this->subtotal,
+                'subtotal' => $verifiedSubtotal,
                 'discount' => 0,
-                'tax' => (float) $this->taxAmount,
-                'total' => (float) $this->total,
+                'tax' => $verifiedTax,
+                'total' => $verifiedTotal,
                 'paid' => 0,
                 'change' => 0,
                 'payment_method' => 'qris',
@@ -548,20 +614,17 @@ class CustomerOrder extends Component
                 'status' => 'pending',
             ]);
 
-            foreach ($this->cart as $item) {
-                $hargaBeli = $item['harga_beli'] ?? 0;
-                $profit = ($item['price'] - $hargaBeli) * $item['quantity'];
-
+            foreach ($verifiedItems as $vItem) {
                 TransactionDetail::create([
                     'transaction_id' => $transaction->id,
-                    'product_id' => $item['id'],
-                    'quantity' => $item['quantity'],
-                    'price' => $item['price'],
-                    'harga_beli' => $hargaBeli,
-                    'subtotal' => $item['subtotal'],
-                    'profit' => $profit,
-                    'notes' => $item['notes'] ?? null,
-                    'addons' => !empty($item['addons']) ? $item['addons'] : null,
+                    'product_id' => $vItem['product_id'],
+                    'quantity' => $vItem['quantity'],
+                    'price' => $vItem['price'],
+                    'harga_beli' => $vItem['harga_beli'],
+                    'subtotal' => $vItem['subtotal'],
+                    'profit' => $vItem['profit'],
+                    'notes' => $vItem['notes'],
+                    'addons' => $vItem['addons'],
                 ]);
             }
 
@@ -576,7 +639,8 @@ class CustomerOrder extends Component
 
         } catch (\Exception $e) {
             DB::rollBack();
-            $this->dispatch('alert', type: 'error', message: 'Gagal membuat pesanan: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('CustomerOrder checkout failed: ' . $e->getMessage());
+            $this->dispatch('alert', type: 'error', message: 'Gagal membuat pesanan. Silakan coba lagi.');
         }
     }
 

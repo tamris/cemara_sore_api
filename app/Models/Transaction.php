@@ -157,6 +157,7 @@ class Transaction extends Model
                 $prefix = 'INV-' . date('Ymd') . '-';
                 $latestTransaction = static::where('invoice_number', 'like', $prefix . '%')
                     ->orderBy('invoice_number', 'desc')
+                    ->lockForUpdate()
                     ->first();
 
                 if ($latestTransaction) {

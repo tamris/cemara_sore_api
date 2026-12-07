@@ -17,10 +17,7 @@ class GeminiAIService
 
     public function __construct()
     {
-        $this->apiKey = env('GEMINI_API_KEY', 'AIzaSyBzQW0LjbJiPw7-y_sGauznV91LXG2-g3Y');
-
-        // Log untuk debugging
-        Log::info('Gemini Service Initialized', ['api_key_exists' => !empty($this->apiKey)]);
+        $this->apiKey = (string) config('services.gemini.api_key', '');
     }
 
     /**

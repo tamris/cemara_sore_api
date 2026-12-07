@@ -33,9 +33,13 @@ Route::get('/c/{token?}', \App\Livewire\Customer\ClaimPoints::class);
 Route::get('/member', \App\Livewire\Customer\MemberCard::class)->name('customer.member');
 Route::get('/cek-poin', \App\Livewire\Customer\MemberCard::class);
 
-// Midtrans Webhook Notification
-Route::post('/api/midtrans/notification', [\App\Http\Controllers\MidtransCallbackController::class, 'handle'])->name('midtrans.notification');
-Route::post('/midtrans/callback', [\App\Http\Controllers\MidtransCallbackController::class, 'handle']);
+// Midtrans Webhook Notification (stateless - avoid creating session rows per webhook)
+Route::post('/midtrans/callback', [\App\Http\Controllers\MidtransCallbackController::class, 'handle'])
+    ->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    ]);
 
 // Guest routes (Staf / Kasir / Admin Login)
 Route::middleware('guest')->group(function () {
@@ -43,7 +47,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // Auth routes
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/pos', PosIndex::class)->name('pos.index');
     Route::get('/online-orders', OnlineOrderIndex::class)->name('online-orders.index');
     Route::get('/print-struk/{invoice}', [PosController::class, 'printStruk'])->name('print.struk');

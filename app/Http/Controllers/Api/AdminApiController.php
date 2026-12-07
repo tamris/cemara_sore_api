@@ -499,10 +499,11 @@ class AdminApiController extends Controller
         $completedCount = (int) $completedQuery->count();
         $totalRevenue = (float) $completedQuery->sum('total');
 
-        $completedIds = (clone $completedQuery)->pluck('id');
-        $rawProfit = !empty($completedIds) ? (float) \Illuminate\Support\Facades\DB::table('transaction_details')
-            ->whereIn('transaction_id', $completedIds)
-            ->sum('profit') : 0.0;
+        $rawProfit = $completedCount > 0
+            ? (float) \Illuminate\Support\Facades\DB::table('transaction_details')
+                ->whereIn('transaction_id', (clone $completedQuery)->reorder()->select('id'))
+                ->sum('profit')
+            : 0.0;
         $totalDiscount = (float) $completedQuery->sum('discount');
         $totalProfit = max(0.0, $rawProfit - $totalDiscount);
         $aov = $completedCount > 0 ? ($totalRevenue / $completedCount) : 0.0;
@@ -986,7 +987,7 @@ class AdminApiController extends Controller
             'success' => true,
             'message' => 'Pengaturan toko berhasil dimuat.',
             'data' => [
-                'shop_name' => $setting->shop_name ?? 'Noli Coffe & Space',
+                'shop_name' => $setting->shop_name ?? config('app.name', 'Cemara Sore'),
                 'address' => $setting->address ?? '',
                 'phone' => $setting->phone ?? '',
                 'wifi_name' => $setting->wifi_name ?? '',
@@ -1048,7 +1049,7 @@ class AdminApiController extends Controller
             'success' => true,
             'message' => 'Pengaturan toko berhasil diperbarui.',
             'data' => [
-                'shop_name' => $setting->shop_name ?? 'Noli Coffe & Space',
+                'shop_name' => $setting->shop_name ?? config('app.name', 'Cemara Sore'),
                 'address' => $setting->address ?? '',
                 'phone' => $setting->phone ?? '',
                 'wifi_name' => $setting->wifi_name ?? '',

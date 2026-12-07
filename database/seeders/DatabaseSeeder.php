@@ -17,6 +17,8 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             CategorySeeder::class,
             ProductSeeder::class,
+            AddonSeeder::class,
+            ExpenseCategorySeeder::class,
             SettingSeeder::class,
         ]);
     }

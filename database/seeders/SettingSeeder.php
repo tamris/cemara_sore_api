@@ -2,24 +2,29 @@
 
 namespace Database\Seeders;
 
+use App\Models\Setting;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class SettingSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::table('settings')->truncate();
+        if (Setting::exists()) {
+            return;
+        }
 
-        DB::table('settings')->insert([
-            'shop_name' => 'Cafe & Eatery',
-            'address' => 'Jl. Kopi Arabica No. 8, Jakarta Selatan',
+        Setting::create([
+            'shop_name' => 'Cemara Sore',
+            'address' => 'Jl. Cemara Sore No. 1',
             'phone' => '0812-3456-7890',
-            'receipt_footer' => "Terima kasih telah berkunjung! ☕\nEnjoy your fresh coffee & delicious food!",
-            'wifi_name' => 'Cafe_Guest',
-            'wifi_password' => 'cafepos2026',
-            'created_at' => now(),
-            'updated_at' => now(),
+            'receipt_footer' => "Terima kasih telah berkunjung ke Cemara Sore!\nEnjoy your fresh coffee & delicious food!",
+            'wifi_name' => 'CemaraSore_Guest',
+            'wifi_password' => 'cemarasore2026',
+            'is_online_order_active' => true,
+            'point_enabled' => true,
+            'point_spend_per_point' => 10000,
+            'point_exchange_rate' => 1000,
+            'point_min_redeem' => 5,
         ]);
     }
 }

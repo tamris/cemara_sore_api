@@ -5,6 +5,7 @@ namespace App\Livewire\Users;
 use Livewire\Component;
 use App\Models\User;
 use Livewire\WithPagination;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -72,7 +73,7 @@ class UserIndex extends Component
     protected function generateUniqueRandomPin()
     {
         do {
-            $pin = str_pad((string) mt_rand(100000, 999999), 6, '0', STR_PAD_LEFT);
+            $pin = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
         } while (User::where('pin', $pin)->exists());
 
         return $pin;
@@ -137,14 +138,20 @@ class UserIndex extends Component
         $user = User::find($id);
         if (!$user) return;
 
-        // Cek jika akun ini adalah satu-satunya admin aktif
-        if ($user->role === 'admin' && $user->is_active && User::where('role', 'admin')->where('is_active', true)->count() <= 1) {
+        // Cek jika akun ini adalah satu-satunya admin/owner aktif
+        if (in_array($user->role, ['admin', 'owner'], true) && $user->is_active && User::whereIn('role', ['admin', 'owner'])->where('is_active', true)->count() <= 1) {
             session()->flash('error', 'Sistem membutuhkan minimal 1 Administrator aktif agar akses tidak terkunci!');
             return;
         }
 
         $user->is_active = !$user->is_active;
         $user->save();
+
+        // Jika akun dinonaktifkan, langsung cabut semua API token dan sesi aktifnya
+        if (!$user->is_active) {
+            $user->tokens()->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         $statusText = $user->is_active ? 'Diaktifkan (Dapat login)' : 'Dinonaktifkan (Akses login dibekukan)';
         session()->flash('success', "Akun '{$user->name}' berhasil {$statusText}.");
@@ -223,7 +230,7 @@ class UserIndex extends Component
 
         // Jika mengubah akun diri sendiri
         if ($user->id == auth()->id()) {
-            if ($this->role !== 'admin') {
+            if (!in_array($this->role, ['admin', 'owner'], true)) {
                 session()->flash('error', 'Anda tidak dapat mengubah role akun Anda sendiri menjadi non-admin!');
                 return;
             }

@@ -17,12 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'isAdmin' => \App\Http\Middleware\IsAdmin::class,
             'admin' => \App\Http\Middleware\IsAdmin::class,
+            'active' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
 
         $middleware->redirectTo(
             guests: '/login',
             users: function () {
-                return auth()->user()?->role === 'admin' ? '/dashboard' : '/pos';
+                return in_array(auth()->user()?->role, ['admin', 'owner']) ? '/dashboard' : '/pos';
             },
         );
         

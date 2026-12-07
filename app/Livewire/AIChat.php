@@ -85,7 +85,7 @@ class AIChat extends Component
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            $this->addBotMessage('Maaf, terjadi kesalahan: ' . $e->getMessage());
+            $this->addBotMessage('Maaf, terjadi kesalahan saat memproses permintaan Anda. Silakan coba lagi.');
             $this->isLoading = false;
             $this->isTyping = false;
         }
@@ -247,20 +247,25 @@ class AIChat extends Component
     private function getSalesContext()
     {
         try {
-            $todayTransactions = Transaction::whereDate('created_at', today())->count();
-            $todayRevenue = Transaction::whereDate('created_at', today())->sum('total');
-            $yesterdayRevenue = Transaction::whereDate('created_at', today()->subDay())->sum('total');
-            $weekRevenue = Transaction::where('created_at', '>=', now()->startOfWeek())->sum('total');
-            $monthRevenue = Transaction::whereMonth('created_at', now()->month)->sum('total');
+            $todayTransactions = Transaction::completed()->whereDate('created_at', today())->count();
+            $todayRevenue = Transaction::completed()->whereDate('created_at', today())->sum('total');
+            $yesterdayRevenue = Transaction::completed()->whereDate('created_at', today()->subDay())->sum('total');
+            $weekRevenue = Transaction::completed()->where('created_at', '>=', now()->startOfWeek())->sum('total');
+            $monthRevenue = Transaction::completed()
+                ->whereYear('created_at', now()->year)
+                ->whereMonth('created_at', now()->month)
+                ->sum('total');
 
             // Total Cups/Porsi terjual hari ini
             $todayItemsSold = DB::table('transaction_details')
                 ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
+                ->where('transactions.status', 'completed')
                 ->whereDate('transactions.created_at', today())
                 ->sum('transaction_details.quantity');
 
             // Breakdown Tipe Pesanan Hari Ini
-            $orderTypes = Transaction::whereDate('created_at', today())
+            $orderTypes = Transaction::completed()
+                ->whereDate('created_at', today())
                 ->select('order_type', DB::raw('COUNT(*) as count'), DB::raw('SUM(total) as total'))
                 ->groupBy('order_type')
                 ->get();
@@ -275,17 +280,22 @@ class AIChat extends Component
                 DB::raw('COALESCE(SUM(transaction_details.subtotal), 0) as total_revenue')
             )
                 ->leftJoin('transaction_details', 'products.id', '=', 'transaction_details.product_id')
+                ->leftJoin('transactions', function ($join) {
+                    $join->on('transaction_details.transaction_id', '=', 'transactions.id')
+                         ->where('transactions.status', '=', 'completed');
+                })
                 ->groupBy('products.id')
                 ->orderBy('total_sold', 'DESC')
                 ->take(8)
                 ->get();
 
             // Metode pembayaran
-            $paymentMethods = Transaction::select(
-                'payment_method',
-                DB::raw('COUNT(*) as count'),
-                DB::raw('SUM(total) as total')
-            )
+            $paymentMethods = Transaction::completed()
+                ->select(
+                    'payment_method',
+                    DB::raw('COUNT(*) as count'),
+                    DB::raw('SUM(total) as total')
+                )
                 ->whereDate('created_at', today())
                 ->groupBy('payment_method')
                 ->get();
@@ -372,10 +382,10 @@ class AIChat extends Component
     private function getTransactionContext()
     {
         try {
-            $todayTransactions = Transaction::whereDate('created_at', today())->count();
-            $todayRevenue = Transaction::whereDate('created_at', today())->sum('total');
+            $todayTransactions = Transaction::completed()->whereDate('created_at', today())->count();
+            $todayRevenue = Transaction::completed()->whereDate('created_at', today())->sum('total');
 
-            $recentTransactions = Transaction::with(['user', 'details.product'])
+            $recentTransactions = Transaction::completed()->with(['user', 'details.product'])
                 ->latest()
                 ->take(10)
                 ->get();
@@ -413,17 +423,21 @@ class AIChat extends Component
         try {
             $todayProfit = DB::table('transaction_details')
                 ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
+                ->where('transactions.status', 'completed')
                 ->whereDate('transactions.created_at', today())
                 ->sum('transaction_details.profit');
 
-            $todayRevenue = Transaction::whereDate('created_at', today())->sum('total');
+            $todayRevenue = Transaction::completed()->whereDate('created_at', today())->sum('total');
             $yesterdayProfit = DB::table('transaction_details')
                 ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
+                ->where('transactions.status', 'completed')
                 ->whereDate('transactions.created_at', today()->subDay())
                 ->sum('transaction_details.profit');
 
             $monthProfit = DB::table('transaction_details')
                 ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
+                ->where('transactions.status', 'completed')
+                ->whereYear('transactions.created_at', now()->year)
                 ->whereMonth('transactions.created_at', now()->month)
                 ->sum('transaction_details.profit');
 
@@ -500,11 +514,12 @@ class AIChat extends Component
             $dateStr = $date->format('d F Y');
             $dateForDb = $date->format('Y-m-d');
 
-            $transactions = Transaction::whereDate('created_at', $dateForDb)->count();
-            $revenue = Transaction::whereDate('created_at', $dateForDb)->sum('total');
+            $transactions = Transaction::completed()->whereDate('created_at', $dateForDb)->count();
+            $revenue = Transaction::completed()->whereDate('created_at', $dateForDb)->sum('total');
 
             $profit = DB::table('transaction_details')
                 ->join('transactions', 'transaction_details.transaction_id', '=', 'transactions.id')
+                ->where('transactions.status', 'completed')
                 ->whereDate('transactions.created_at', $dateForDb)
                 ->sum('transaction_details.profit');
 

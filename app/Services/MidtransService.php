@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Transaction;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -21,11 +22,11 @@ class MidtransService
      */
     public static function init(): void
     {
-        Config::$serverKey = config('midtrans.server_key', env('MIDTRANS_SERVER_KEY', ''));
-        Config::$clientKey = config('midtrans.client_key', env('MIDTRANS_CLIENT_KEY', ''));
-        Config::$isProduction = (bool) config('midtrans.is_production', env('MIDTRANS_IS_PRODUCTION', false));
-        Config::$isSanitized = (bool) config('midtrans.is_sanitized', env('MIDTRANS_IS_SANITIZED', true));
-        Config::$is3ds = (bool) config('midtrans.is_3ds', env('MIDTRANS_IS_3DS', true));
+        Config::$serverKey = (string) config('midtrans.server_key', '');
+        Config::$clientKey = (string) config('midtrans.client_key', '');
+        Config::$isProduction = (bool) config('midtrans.is_production', false);
+        Config::$isSanitized = (bool) config('midtrans.is_sanitized', true);
+        Config::$is3ds = (bool) config('midtrans.is_3ds', true);
     }
 
     /**
@@ -358,47 +359,70 @@ class MidtransService
         }
 
         // Verifikasi Signature SHA512
-        $serverKey = config('midtrans.server_key', env('MIDTRANS_SERVER_KEY', ''));
+        $serverKey = (string) config('midtrans.server_key', '');
+        if ($serverKey === '') {
+            Log::error("Midtrans Webhook: Server key is not configured for Order {$orderId}");
+            return ['status' => 'error', 'message' => 'Payment gateway not configured'];
+        }
+
         $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
 
-        if ($signatureKey !== $expectedSignature) {
+        if (!hash_equals($expectedSignature, (string) $signatureKey)) {
             Log::warning("Midtrans Webhook: Invalid signature for Order {$orderId}");
             return ['status' => 'error', 'message' => 'Invalid signature key'];
         }
 
-        $transaction = Transaction::where('invoice_number', $orderId)->first();
-        if (!$transaction) {
+        $shouldNotifyPaid = false;
+
+        $txResult = DB::transaction(function () use ($orderId, $transactionStatus, $fraudStatus, $paymentType, $grossAmount, &$shouldNotifyPaid) {
+            $transaction = Transaction::where('invoice_number', $orderId)->lockForUpdate()->first();
+            if (!$transaction) {
+                return null;
+            }
+
+            if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
+                if ($transaction->payment_status !== 'paid') {
+                    $transaction->update([
+                        'payment_status' => 'paid',
+                        'payment_method' => $paymentType,
+                        'paid' => (float) $grossAmount,
+                        'change' => 0,
+                        'status' => in_array($transaction->status, ['pending', 'unpaid'], true) ? 'processing' : $transaction->status,
+                    ]);
+                    $shouldNotifyPaid = true;
+                    Log::info("Midtrans Webhook: Order {$orderId} marked as PAID via {$paymentType}");
+                }
+            } elseif ($transactionStatus === 'pending') {
+                if ($transaction->payment_status !== 'paid') {
+                    $transaction->update([
+                        'payment_status' => 'unpaid',
+                    ]);
+                }
+            } elseif (in_array($transactionStatus, ['deny', 'expire', 'cancel'], true)) {
+                if ($transaction->payment_status !== 'paid') {
+                    $transaction->update([
+                        'status' => 'cancelled',
+                        'payment_status' => 'failed',
+                        'cancelled_reason' => 'Batas waktu pembayaran QRIS telah kadaluarsa.',
+                        'cancelled_at' => now(),
+                        'cancelled_by' => null,
+                    ]);
+                    Log::info("Midtrans Webhook: Order {$orderId} status changed to {$transactionStatus}");
+                }
+            }
+
+            return $transaction;
+        });
+
+        if (!$txResult) {
             return ['status' => 'error', 'message' => 'Transaction not found'];
         }
 
-        if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
-            $transaction->update([
-                'payment_status' => 'paid',
-                'payment_method' => $paymentType,
-                'paid' => (float) $grossAmount,
-                'change' => 0,
-                'status' => in_array($transaction->status, ['pending', 'unpaid']) ? 'processing' : $transaction->status,
-            ]);
-
-            $freshTx = $transaction->fresh(['details.product', 'user', 'shift']);
+        if ($shouldNotifyPaid) {
+            $freshTx = $txResult->fresh(['details.product', 'user', 'shift']);
             if ($freshTx) {
                 app(\App\Services\TelegramService::class)->sendTransactionNotification($freshTx);
             }
-
-            Log::info("Midtrans Webhook: Order {$orderId} marked as PAID via {$paymentType}");
-        } elseif ($transactionStatus === 'pending') {
-            $transaction->update([
-                'payment_status' => 'unpaid',
-            ]);
-        } elseif (in_array($transactionStatus, ['deny', 'expire', 'cancel'])) {
-            $transaction->update([
-                'status' => 'cancelled',
-                'payment_status' => 'failed',
-                'cancelled_reason' => 'Batas waktu pembayaran QRIS telah kadaluarsa.',
-                'cancelled_at' => now(),
-                'cancelled_by' => null,
-            ]);
-            Log::info("Midtrans Webhook: Order {$orderId} status changed to {$transactionStatus}");
         }
 
         return ['status' => 'success', 'order_id' => $orderId, 'transaction_status' => $transactionStatus];

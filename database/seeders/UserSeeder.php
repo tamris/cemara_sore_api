@@ -8,20 +8,28 @@ use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
-        User::create([
-            'name' => 'Owner',
-            'email' => 'owner@cafe.com',
-            'password' => Hash::make('owner123'),
-            'role' => 'admin'
-        ]);
+        User::firstOrCreate(
+            ['email' => 'owner@cemarasore.com'],
+            [
+                'name' => 'Owner Cemara Sore',
+                'password' => Hash::make('owner123'),
+                'pin' => '123456',
+                'role' => 'admin',
+                'is_active' => true,
+            ]
+        );
 
-        User::create([
-            'name' => 'Kasir 1',
-            'email' => 'kasir@cafe.com',
-            'password' => Hash::make('123456'),
-            'role' => 'kasir'
-        ]);
+        User::firstOrCreate(
+            ['email' => 'kasir@cemarasore.com'],
+            [
+                'name' => 'Kasir 1',
+                'password' => Hash::make('123456'),
+                'pin' => '112233',
+                'role' => 'kasir',
+                'is_active' => true,
+            ]
+        );
     }
 }

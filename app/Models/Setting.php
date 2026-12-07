@@ -8,6 +8,43 @@ use Illuminate\Database\Eloquent\Model;
 class Setting extends Model
 {
     use HasFactory;
-    
-    protected $guarded = []; // Biar semua kolom bisa diisi
+
+    protected $fillable = [
+        'shop_name',
+        'address',
+        'phone',
+        'shop_logo',
+        'show_logo_receipt',
+        'is_online_order_active',
+        'receipt_footer',
+        'auto_print_receipt',
+        'auto_print_kitchen',
+        'wifi_name',
+        'wifi_password',
+        'telegram_bot_token',
+        'telegram_chat_id',
+        'telegram_notify_trx',
+        'telegram_notify_shift',
+        'telegram_notify_void',
+        'telegram_owner_bot_token',
+        'telegram_owner_chat_id',
+        'point_enabled',
+        'point_spend_per_point',
+        'point_exchange_rate',
+        'point_min_redeem',
+    ];
+
+    protected $casts = [
+        'show_logo_receipt' => 'boolean',
+        'is_online_order_active' => 'boolean',
+        'auto_print_receipt' => 'boolean',
+        'auto_print_kitchen' => 'boolean',
+        'telegram_notify_trx' => 'boolean',
+        'telegram_notify_shift' => 'boolean',
+        'telegram_notify_void' => 'boolean',
+        'point_enabled' => 'boolean',
+        'point_spend_per_point' => 'integer',
+        'point_exchange_rate' => 'integer',
+        'point_min_redeem' => 'integer',
+    ];
 }

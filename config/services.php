@@ -49,4 +49,8 @@ return [
         'admin_ids' => env('TELEGRAM_OWNER_ADMIN_IDS', ''),
     ],
 
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY', ''),
+    ],
+
 ];

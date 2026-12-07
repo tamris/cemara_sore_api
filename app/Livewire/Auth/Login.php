@@ -6,6 +6,8 @@ use Livewire\Component;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 
@@ -33,19 +35,30 @@ class Login extends Component
     {
         $this->validate();
 
+        $throttleKey = Str::transliterate(Str::lower(trim($this->email)) . '|' . request()->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->addError('email', "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik.");
+            return;
+        }
+
         // 1. Cek apakah pengguna mencoba login dengan akun aktif
         if (Auth::attempt(['email' => $this->email, 'password' => $this->password, 'is_active' => true], $this->remember)) {
+            RateLimiter::clear($throttleKey);
             session()->regenerate();
 
             $user = Auth::user();
             logger()->info('LOGIN SUCCESS', ['user_id' => $user->id, 'role' => $user->role]);
 
-            if ($user->role === 'admin') {
-                return redirect()->intended('/dashboard')->with('navigate');
+            if (in_array($user->role, ['admin', 'owner'], true)) {
+                return redirect()->intended('/dashboard');
             }
 
             return redirect()->intended('/pos');
         }
+
+        RateLimiter::hit($throttleKey, 60);
 
         // 2. Cek apakah password benar namun akun berstatus Non-aktif
         $inactiveUser = User::where('email', $this->email)->where('is_active', false)->first();

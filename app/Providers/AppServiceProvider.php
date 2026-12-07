@@ -26,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
         \Carbon\Carbon::setLocale('id');
         date_default_timezone_set('Asia/Jakarta');
 
+        if (class_exists(\Opcodes\LogViewer\Facades\LogViewer::class)) {
+            \Opcodes\LogViewer\Facades\LogViewer::auth(function ($request) {
+                $user = $request->user();
+
+                return $user !== null
+                    && $user->is_active
+                    && in_array($user->role, ['admin', 'owner'], true);
+            });
+        }
+
         if (!$this->app->runningInConsole()) {
             $isLocalDev = str_contains(request()->getHost(), 'localhost') 
                 || str_contains(request()->getHost(), '127.0.0.1');

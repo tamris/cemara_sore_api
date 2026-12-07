@@ -5,7 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CashMovement extends Model
 {
@@ -42,7 +43,7 @@ class CashMovement extends Model
             if (empty($model->movement_number)) {
                 $prefix = $model->type === 'in' ? 'CSH-IN' : 'CSH-OUT';
                 $dateStr = now()->format('Ymd');
-                $randomStr = strtoupper(substr(uniqid(), -4));
+                $randomStr = Str::upper(Str::random(6));
                 $model->movement_number = "{$prefix}-{$dateStr}-{$randomStr}";
             }
 
@@ -110,23 +111,41 @@ class CashMovement extends Model
 
     /**
      * Hitung total saldo kas riil toko secara real-time / all-time (Cash, Bank, dan Total Riil).
+     * Menggunakan agregasi SQL langsung agar tetap cepat & hemat memori jangka panjang.
      */
     public static function getStoreRealBalances(): array
     {
-        $allSalesQuery = Transaction::where('status', 'completed');
-        $allSalesTotal = (float) $allSalesQuery->sum('total');
-        $allCashSales = (float) (clone $allSalesQuery)->whereRaw('LOWER(payment_method) = ?', ['cash'])->sum('total');
-        $allNonCashSales = (float) (clone $allSalesQuery)->whereRaw('LOWER(payment_method) != ?', ['cash'])->sum('total');
+        $salesAgg = Transaction::where('status', 'completed')
+            ->selectRaw("
+                COALESCE(SUM(total), 0) as all_sales_total,
+                COALESCE(SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) = 'cash' THEN total ELSE 0 END), 0) as all_cash_sales,
+                COALESCE(SUM(CASE WHEN LOWER(COALESCE(payment_method, '')) != 'cash' THEN total ELSE 0 END), 0) as all_non_cash_sales
+            ")
+            ->first();
 
-        $allMovements = static::all();
-        $allCashInDrawer = (float) $allMovements->where('type', 'in')->where('source', 'drawer')->sum('amount');
-        $allCashInBank = (float) $allMovements->where('type', 'in')->where('source', 'bank')->sum('amount');
-        $allCashInTotal = (float) $allMovements->where('type', 'in')->sum('amount');
+        $allSalesTotal = (float) ($salesAgg->all_sales_total ?? 0);
+        $allCashSales = (float) ($salesAgg->all_cash_sales ?? 0);
+        $allNonCashSales = (float) ($salesAgg->all_non_cash_sales ?? 0);
 
-        $allCashOutDrawer = (float) $allMovements->where('type', 'out')->where('source', 'drawer')->sum('amount');
-        $allCashOutPetty = (float) $allMovements->where('type', 'out')->where('source', 'petty_cash')->sum('amount');
-        $allCashOutBank = (float) $allMovements->where('type', 'out')->where('source', 'bank')->sum('amount');
-        $allCashOutTotal = (float) $allMovements->where('type', 'out')->sum('amount');
+        $movementRows = static::query()
+            ->select('type', 'source', DB::raw('COALESCE(SUM(amount), 0) as total_amount'))
+            ->groupBy('type', 'source')
+            ->get();
+
+        $sumBy = function (string $type, ?string $source = null) use ($movementRows): float {
+            return (float) $movementRows
+                ->filter(fn ($r) => $r->type === $type && ($source === null || $r->source === $source))
+                ->sum('total_amount');
+        };
+
+        $allCashInDrawer = $sumBy('in', 'drawer');
+        $allCashInBank = $sumBy('in', 'bank');
+        $allCashInTotal = $sumBy('in');
+
+        $allCashOutDrawer = $sumBy('out', 'drawer');
+        $allCashOutPetty = $sumBy('out', 'petty_cash');
+        $allCashOutBank = $sumBy('out', 'bank');
+        $allCashOutTotal = $sumBy('out');
 
         $realCashBalance = ($allCashSales + $allCashInDrawer) - ($allCashOutDrawer + $allCashOutPetty);
         $realBankBalance = ($allNonCashSales + $allCashInBank) - $allCashOutBank;
