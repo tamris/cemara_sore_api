@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'isAdmin' => \App\Http\Middleware\IsAdmin::class,
             'admin' => \App\Http\Middleware\IsAdmin::class,
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'selfOrder' => \App\Http\Middleware\EnsureSelfOrderEnabled::class,
         ]);
 
         $middleware->redirectTo(

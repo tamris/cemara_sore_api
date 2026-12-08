@@ -56,6 +56,10 @@ return [
 
     'customer_url' => env('CUSTOMER_APP_URL'),
 
+    'self_order_enabled' => (bool) env('FEATURE_SELF_ORDER', false),
+
+    'coming_soon_mode' => (bool) env('FEATURE_COMING_SOON', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

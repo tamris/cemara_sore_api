@@ -103,8 +103,8 @@
                 <span class="font-medium text-sm">Kasir (POS)</span>
             </a>
 
-            {{-- Pesanan Online (Khusus Kasir) --}}
-            @if(auth()->user()->role !== 'admin')
+            {{-- Pesanan Online (Khusus Kasir & hanya aktif jika FEATURE_SELF_ORDER=true) --}}
+            @if(config('app.self_order_enabled') && auth()->user()->role !== 'admin')
             @php
                 $activeOnlineOrdersCount = \App\Models\Transaction::where('order_source', 'self_order')
                     ->where('payment_status', 'paid')

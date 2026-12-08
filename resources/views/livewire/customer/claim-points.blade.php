@@ -374,7 +374,7 @@
 
     {{-- Clean Subtle Footer (shrink-0 at bottom) --}}
     <footer class="w-full text-center text-xs text-stone-400 font-medium pt-6 pb-2 relative z-10 shrink-0">
-        &copy; {{ date('Y') }} {{ $setting->shop_name ?? 'Noli Coffee & Space' }}. Crafted with care.
+        &copy; {{ date('Y') }} {{ $setting->shop_name ?? 'Cemara Sore' }}. Crafted with care.
     </footer>
 
 </div>

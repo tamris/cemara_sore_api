@@ -18,14 +18,24 @@ use App\Livewire\Customer\CustomerPayment;
 use App\Livewire\Customer\CustomerStatus;
 use App\Http\Middleware\IsAdmin;
 
-// Customer Landing & Menu Showcase (Public)
-Route::get('/', CafeLanding::class)->name('customer.landing');
-Route::get('/menu', CafeLanding::class)->name('customer.menu');
+// Coming Soon Teaser Page (always previewable at /coming-soon)
+Route::view('/coming-soon', 'coming-soon')->name('coming-soon');
 
-// Customer Self-Order Routes (Public)
-Route::get('/order', CustomerOrder::class)->name('customer.order');
-Route::get('/order/pay/{token}', CustomerPayment::class)->name('customer.payment');
-Route::get('/order/status/{token}', CustomerStatus::class)->name('customer.status');
+// Customer Landing & Menu Showcase (Public — automatically shows Coming Soon when FEATURE_COMING_SOON=true)
+if (config('app.coming_soon_mode', false)) {
+    Route::view('/', 'coming-soon')->name('customer.landing');
+    Route::view('/menu', 'coming-soon')->name('customer.menu');
+} else {
+    Route::get('/', CafeLanding::class)->name('customer.landing');
+    Route::get('/menu', CafeLanding::class)->name('customer.menu');
+}
+
+// Customer Self-Order Routes (Gated by FEATURE_SELF_ORDER)
+Route::middleware('selfOrder')->group(function () {
+    Route::get('/order', CustomerOrder::class)->name('customer.order');
+    Route::get('/order/pay/{token}', CustomerPayment::class)->name('customer.payment');
+    Route::get('/order/status/{token}', CustomerStatus::class)->name('customer.status');
+});
 
 // Customer Loyalty & Membership Routes (Public)
 Route::get('/claim/{token?}', \App\Livewire\Customer\ClaimPoints::class)->name('customer.claim');
@@ -49,7 +59,7 @@ Route::middleware('guest')->group(function () {
 // Auth routes
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/pos', PosIndex::class)->name('pos.index');
-    Route::get('/online-orders', OnlineOrderIndex::class)->name('online-orders.index');
+    Route::get('/online-orders', OnlineOrderIndex::class)->middleware('selfOrder')->name('online-orders.index');
     Route::get('/print-struk/{invoice}', [PosController::class, 'printStruk'])->name('print.struk');
     Route::get('/rawbt-struk/{invoice}', [PosController::class, 'rawbtStruk'])->name('rawbt.struk');
     Route::get('/print-kitchen/{invoice}', [PosController::class, 'printKitchen'])->name('print.kitchen');

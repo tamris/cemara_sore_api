@@ -16,7 +16,7 @@ class SettingSeeder extends Seeder
         Setting::create([
             'shop_name' => 'Cemara Sore',
             'address' => 'Jl. Cemara Sore No. 1',
-            'phone' => '0812-3456-7890',
+            'phone' => '082135675628',
             'receipt_footer' => "Terima kasih telah berkunjung ke Cemara Sore!\nEnjoy your fresh coffee & delicious food!",
             'wifi_name' => 'CemaraSore_Guest',
             'wifi_password' => 'cemarasore2026',

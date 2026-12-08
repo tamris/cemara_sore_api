@@ -208,4 +208,32 @@ class SecurityAndAuditTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'owner@cemarasore.com', 'pin' => '123456']);
         $this->assertDatabaseHas('settings', ['shop_name' => 'Cemara Sore']);
     }
+
+    public function test_self_order_feature_flag_hides_and_restores_routes_and_ui(): void
+    {
+        // Disabled state (default)
+        config(['app.self_order_enabled' => false]);
+
+        $this->get('/order')->assertRedirect('/');
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('Start Self-Order');
+
+        // Enabled state (future re-activation)
+        config(['app.self_order_enabled' => true]);
+
+        $this->get('/order')->assertOk();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Start Self-Order');
+    }
+
+    public function test_coming_soon_page_renders_successfully(): void
+    {
+        $this->get('/coming-soon')
+            ->assertOk()
+            ->assertSee('Est. 2027')
+            ->assertSee('Sapa via WhatsApp')
+            ->assertSee('cemarasore@gmail.com');
+    }
 }

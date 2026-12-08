@@ -11,7 +11,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 
 #[Layout('components.layouts.customer')]
-#[Title('Noli Coffee & Space - Online Menu & Space')]
+#[Title('Cemara Sore - Coffee & Space')]
 class CafeLanding extends Component
 {
     #[Url(as: 'table')]
@@ -153,9 +153,9 @@ class CafeLanding extends Component
         if ($topCoffee->isNotEmpty()) {
             $c1 = $topCoffee->get(0);
             $c1->badge_label = 'Best Seller';
-            $c1->badge_bg = 'bg-[#b88646]';
-            $c1->badge_border = 'border border-amber-200/40';
-            $c1->badge_icon = 'fas fa-star text-amber-100';
+            $c1->badge_bg = 'bg-[#102F15]';
+            $c1->badge_border = 'border border-[#D8CBB7]/40';
+            $c1->badge_icon = 'fas fa-star text-[#D8CBB7]';
             $signaturesList->push($c1);
         }
 
@@ -163,9 +163,9 @@ class CafeLanding extends Component
         if ($topNonCoffee->isNotEmpty()) {
             $nc1 = $topNonCoffee->get(0);
             $nc1->badge_label = 'Most Popular';
-            $nc1->badge_bg = 'bg-[#784421]';
-            $nc1->badge_border = 'border border-amber-100/30';
-            $nc1->badge_icon = 'fas fa-thumbs-up text-amber-100';
+            $nc1->badge_bg = 'bg-[#102F15]';
+            $nc1->badge_border = 'border border-[#D8CBB7]/40';
+            $nc1->badge_icon = 'fas fa-thumbs-up text-[#D8CBB7]';
             $signaturesList->push($nc1);
         }
 
@@ -173,9 +173,9 @@ class CafeLanding extends Component
         if ($topCoffee->count() > 1) {
             $c2 = $topCoffee->get(1);
             $c2->badge_label = 'Top Ordered';
-            $c2->badge_bg = 'bg-[#0e382c]';
-            $c2->badge_border = 'border border-emerald-400/30';
-            $c2->badge_icon = 'fas fa-award text-emerald-300';
+            $c2->badge_bg = 'bg-[#102F15]';
+            $c2->badge_border = 'border border-[#D8CBB7]/40';
+            $c2->badge_icon = 'fas fa-award text-[#D8CBB7]';
             $signaturesList->push($c2);
         }
 
@@ -183,9 +183,9 @@ class CafeLanding extends Component
         if ($topCoffee->count() > 2) {
             $c3 = $topCoffee->get(2);
             $c3->badge_label = 'Top Ordered';
-            $c3->badge_bg = 'bg-[#0e382c]';
-            $c3->badge_border = 'border border-emerald-400/30';
-            $c3->badge_icon = 'fas fa-award text-emerald-300';
+            $c3->badge_bg = 'bg-[#102F15]';
+            $c3->badge_border = 'border border-[#D8CBB7]/40';
+            $c3->badge_icon = 'fas fa-award text-[#D8CBB7]';
             $signaturesList->push($c3);
         }
 
@@ -194,9 +194,9 @@ class CafeLanding extends Component
             $fallbackProducts = Product::where('is_active', true)->with('category')->take(4)->get();
             foreach ($fallbackProducts as $idx => $fp) {
                 $fp->badge_label = $idx === 0 ? 'Best Seller' : 'Menu Favorit';
-                $fp->badge_bg = $idx === 0 ? 'bg-[#b88646]' : 'bg-[#0e382c]';
-                $fp->badge_border = $idx === 0 ? 'border border-amber-200/40' : 'border border-emerald-400/30';
-                $fp->badge_icon = $idx === 0 ? 'fas fa-star text-amber-100' : 'fas fa-award text-emerald-300';
+                $fp->badge_bg = 'bg-[#102F15]';
+                $fp->badge_border = 'border border-[#D8CBB7]/40';
+                $fp->badge_icon = $idx === 0 ? 'fas fa-star text-[#D8CBB7]' : 'fas fa-award text-[#D8CBB7]';
                 $signaturesList->push($fp);
             }
         }
@@ -225,6 +225,7 @@ class CafeLanding extends Component
             'setting' => $setting,
             'isStoreOpen' => $isStoreOpen,
             'isOnlineOrderActive' => $isOnlineOrderActive,
+            'selfOrderEnabled' => (bool) config('app.self_order_enabled', false),
             'categories' => $categories,
             'products' => $products,
             'signatures' => $bestSellers,

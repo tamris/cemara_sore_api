@@ -1,206 +1,199 @@
-<div class="min-h-screen bg-[#faf8f5] text-slate-800 font-sans selection:bg-[#0e382c] selection:text-white pb-28 sm:pb-16 overflow-x-hidden">
-
+<div x-data="{ scrolled: false }"
+     @scroll.window="scrolled = (window.scrollY > 40)"
+     class="min-h-screen bg-[#F6F2EB] text-[#102F15] font-body selection:bg-[#102F15] selection:text-[#D8CBB7] {{ $selfOrderEnabled ? 'pb-24 sm:pb-0' : '' }} overflow-x-hidden">
 
     {{-- ========================================================================= --}}
-    {{-- 1. DINE-IN TABLE ALERT (AUTO-ACTIVE ON TABLE QR SCAN)                     --}}
+    {{-- 1. DINE-IN TABLE BAR (ONLY SHOWN WHEN CUSTOMER SCANS TABLE QR)            --}}
     {{-- ========================================================================= --}}
-    @if(!empty($tableNumber))
-        <div class="bg-[#0e382c] text-white py-2.5 px-4 sticky top-0 z-50 shadow-md border-b border-emerald-800/50 reveal-down">
-            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs sm:text-sm">
+    @if($selfOrderEnabled && !empty($tableNumber))
+        <div class="bg-[#0A0A0A] text-white py-2.5 px-4 sticky top-0 z-50 border-b border-[#D8CBB7]/20">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 text-[11px] sm:text-xs">
                 <div class="flex items-center gap-2.5 truncate">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                    <span class="truncate">
-                        Selamat datang di <strong>Noli Space</strong>! Anda terhubung di <strong>Meja {{ $tableNumber }}</strong>
+                    <span class="w-2 h-2 rounded-full bg-[#D8CBB7] animate-pulse shrink-0"></span>
+                    <span class="truncate text-[#D8CBB7] tracking-wide">
+                        TABLE SERVICE ACTIVE &mdash; <strong class="text-white font-heading uppercase">MEJA {{ $tableNumber }}</strong>
                     </span>
                 </div>
-                <a href="{{ route('customer.order', ['table' => $tableNumber]) }}" 
-                   class="px-3.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#0e382c] font-black text-xs transition shadow-sm shrink-0 flex items-center gap-1.5 active:scale-95">
-                    <span>Mulai Pesan</span>
-                    <i class="fas fa-arrow-right text-[10px]"></i>
+                <a href="{{ route('customer.order', ['table' => $tableNumber]) }}"
+                   class="px-4 py-1.5 rounded-full bg-[#D8CBB7] hover:bg-white text-[#102F15] font-heading font-black text-[10px] uppercase tracking-[0.16em] transition shrink-0 flex items-center gap-1.5">
+                    <span>Order Now</span>
+                    <i class="fas fa-arrow-right text-[9px]"></i>
                 </a>
             </div>
         </div>
     @endif
 
     {{-- ========================================================================= --}}
-    {{-- 2. PREMIUM EDITORIAL NAVBAR                                               --}}
+    {{-- 2. SYMMETRIC LUXURY FLAGSHIP HEADER (TRANSPARENT -> FROSTED PINE)         --}}
     {{-- ========================================================================= --}}
-    <header class="sticky {{ !empty($tableNumber) ? 'top-10' : 'top-0' }} z-40 bg-[#faf8f5]/90 backdrop-blur-md border-b border-stone-200/80 transition-all reveal-down">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-            
-            {{-- Brand Logo & Meta --}}
-            <a href="{{ route('customer.landing') }}" class="flex items-center gap-3.5 group">
-                @if(!empty($setting->shop_logo))
-                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white p-1 border border-stone-200/80 shadow-2xs flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-105 transition">
-                        <img src="{{ asset('storage/' . $setting->shop_logo) }}" 
-                             alt="{{ $setting->shop_name ?? 'Noli Coffee' }}" 
-                             class="w-full h-full object-contain">
-                    </div>
-                @else
-                    <div class="w-12 h-12 rounded-2xl bg-[#0e382c] text-white flex items-center justify-center font-black text-xl shadow-sm shrink-0">
-                        N
-                    </div>
-                @endif
+    <header :class="scrolled
+                ? 'bg-[#102F15]/95 backdrop-blur-xl border-[#D8CBB7]/15 shadow-elevated py-3'
+                : 'bg-transparent border-white/15 py-5'"
+            class="fixed {{ ($selfOrderEnabled && !empty($tableNumber)) ? 'top-[40px]' : 'top-0' }} inset-x-0 z-40 border-b transition-all duration-500">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 grid grid-cols-2 lg:grid-cols-3 items-center">
 
-                <div class="leading-tight">
-                    <h1 class="text-base sm:text-lg font-black text-slate-900 tracking-tight font-heading group-hover:text-[#0e382c] transition">
-                        {{ $setting->shop_name ?? 'Noli Coffee & Space' }}
-                    </h1>
-                    <span class="text-[11px] font-semibold text-emerald-700 block mt-0.5">
-                        Coffee & Space • Slawi Kulon
-                    </span>
-                </div>
-            </a>
-
-            {{-- Desktop Navigation Links --}}
-            <nav class="hidden lg:flex items-center gap-8 text-xs font-bold tracking-wide text-stone-600">
-                <a href="#hero" class="hover:text-[#0e382c] transition py-1">Beranda</a>
-                <a href="#signature-spotlight" class="hover:text-[#0e382c] transition py-1">Menu Unggulan</a>
-                <a href="#tentang-noli" class="hover:text-[#0e382c] transition py-1">Tentang Kami</a>
-                <a href="#menu-katalog" class="hover:text-[#0e382c] transition py-1">Daftar Menu</a>
-                <a href="#space-fasilitas" class="hover:text-[#0e382c] transition py-1">Suasana Space</a>
-                <a href="#lokasi-kontak" class="hover:text-[#0e382c] transition py-1">Lokasi</a>
+            {{-- Left Navigation (Desktop) --}}
+            <nav class="hidden lg:flex items-center gap-7 text-[10.5px] font-heading font-bold uppercase tracking-[0.22em] text-white/75">
+                <a href="#manifesto" class="hover:text-[#D8CBB7] transition">Cerita</a>
+                <a href="#tasting-salon" class="hover:text-[#D8CBB7] transition">Andalan</a>
+                <a href="#menu-book" class="hover:text-[#D8CBB7] transition">Menu</a>
+                <a href="#sanctuary" class="hover:text-[#D8CBB7] transition">Ruang</a>
             </nav>
 
-            {{-- Right CTA --}}
-            <div class="hidden sm:flex items-center gap-3">
-                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}" 
-                   class="px-5 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-95 text-white text-xs font-black tracking-wide shadow-md shadow-[#0e382c]/20 transition flex items-center gap-2">
-                    <i class="fas fa-bag-shopping text-emerald-400 text-xs"></i>
-                    <span>Pesan Sekarang</span>
+            {{-- Center Official Brand Lockup --}}
+            <div class="flex items-center justify-start lg:justify-center">
+                <a href="{{ route('customer.landing') }}" class="flex items-center gap-2.5 group">
+                    @if(!empty($setting->shop_logo))
+                        <div class="w-9 h-9 rounded-lg bg-white/95 p-1 flex items-center justify-center overflow-hidden">
+                            <img src="{{ asset('storage/' . $setting->shop_logo) }}"
+                                 alt="{{ $setting->shop_name ?? 'Cemara Sore' }}"
+                                 class="w-full h-full object-contain">
+                        </div>
+                        <span class="font-heading font-black text-sm sm:text-base tracking-[0.18em] uppercase text-white">
+                            {{ $setting->shop_name ?? 'CEMARA SORE' }}
+                        </span>
+                    @else
+                        <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}"
+                             alt="Cemara Sore"
+                             class="h-10 sm:h-11 w-auto object-contain group-hover:opacity-90 transition">
+                    @endif
                 </a>
+            </div>
+
+            {{-- Right Concierge Actions --}}
+            <div class="flex items-center justify-end gap-3 sm:gap-5">
+                <a href="{{ route('customer.member') }}"
+                   class="hidden sm:inline-flex items-center gap-1.5 text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
+                    <span>Member</span>
+                </a>
+                <a href="#visit"
+                   class="hidden md:inline-flex text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
+                    Lokasi
+                </a>
+                @if($selfOrderEnabled)
+                    <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}"
+                       class="px-5 py-2.5 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-[10.5px] uppercase tracking-[0.18em] transition flex items-center gap-2">
+                        <span>Order</span>
+                        <i class="fas fa-arrow-right text-[9px]"></i>
+                    </a>
+                @else
+                    <a href="#menu-book"
+                       class="px-5 py-2.5 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-[10.5px] uppercase tracking-[0.18em] transition flex items-center gap-2">
+                        <span>Menu</span>
+                        <i class="fas fa-arrow-down text-[9px]"></i>
+                    </a>
+                @endif
             </div>
 
         </div>
     </header>
 
     {{-- ========================================================================= --}}
-    {{-- 3. HERO SECTION (IMPRESSIVE, CONFIDENT & ATMOSPHERIC)                     --}}
+    {{-- 3. FULL-VIEWPORT CINEMATIC ARCHITECTURAL HERO                             --}}
     {{-- ========================================================================= --}}
-    <section id="hero" class="relative pt-12 sm:pt-20 pb-16 sm:pb-24 border-b border-stone-200/80 bg-[#faf8f5] overflow-hidden">
-        {{-- Ambient Warm Lighting Atmosphere (Cozy Cafe Glow) --}}
-        <div class="absolute -top-28 -left-28 w-96 h-96 bg-emerald-200/25 rounded-full blur-3xl pointer-events-none -z-0"></div>
-        <div class="absolute top-1/4 -right-28 w-[32rem] h-[32rem] bg-amber-200/25 rounded-full blur-3xl pointer-events-none -z-0"></div>
-        <div class="absolute -bottom-24 left-1/3 w-80 h-80 bg-stone-200/40 rounded-full blur-2xl pointer-events-none -z-0"></div>
+    <section id="hero" class="relative min-h-[94svh] flex flex-col justify-between bg-[#091A0C] text-white overflow-hidden">
+        {{-- Full-Bleed Architectural Coffee House Photograph --}}
+        <div class="absolute inset-0 z-0">
+            <img src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1920&q=85"
+                 alt="Cemara Sore Specialty Coffee Sanctuary"
+                 class="w-full h-full object-cover object-center scale-[1.03] opacity-65">
+            {{-- Deep Pine & Obsidian Atmospheric Color Grading --}}
+            <div class="absolute inset-0 bg-gradient-to-b from-[#07150A]/85 via-[#102F15]/55 to-[#07150A]/95"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#07150A]/80 via-transparent to-[#07150A]/50"></div>
+        </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-                
-                {{-- Left Column: Hero Narrative --}}
-                <div class="lg:col-span-7 space-y-6 text-left">
-                    
+        {{-- Subtle Grain Overlay --}}
+        <div class="absolute inset-0 cemara-grain pointer-events-none z-[1]"></div>
 
-                    {{-- Main Headline (Bold Modern Sans + Sweeping Editorial Italic) --}}
-                    <h2 class="text-4xl sm:text-6xl lg:text-[4.5rem] font-black text-slate-900 tracking-tight leading-[1.06] font-heading reveal-up delay-100">
-                        <span class="block text-slate-900">Tell People</span>
-                        <span class="font-editorial italic font-normal text-[#0e382c] block text-4xl sm:text-6xl lg:text-[4.75rem] -mt-1 sm:-mt-2 relative inline-block">
-                            you love them.
-                            {{-- Organic Hand-drawn Underline SVG Accent --}}
-                            <svg class="absolute -bottom-2 sm:-bottom-3 left-0 w-full h-3 text-emerald-400/80 -z-1" viewBox="0 0 240 12" fill="none" preserveAspectRatio="none">
-                                <path d="M3 9C60 2 180 2 237 9" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
-                            </svg>
-                        </span>
-                    </h2>
+        {{-- Bottom-Anchored Magazine Display Masthead + Floating Concierge Card --}}
+        <div class="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 pt-32 sm:pt-40 pb-14 sm:pb-20 mt-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
 
-                    {{-- Subheadline --}}
-                    <p class="text-sm sm:text-base text-slate-600 font-normal leading-relaxed max-w-xl reveal-up delay-200">
-                        Karena secangkir kopi lebih dari sekadar rasa—ia adalah cara kita menyapa, bertukar cerita, dan menghangatkan kebersamaan. Ruang ternyaman di Slawi Kulon untuk bercengkrama dan merayakan setiap momen.
+                {{-- Left: Oversized Architectural Masthead --}}
+                <div class="lg:col-span-8 space-y-6">
+                    <span class="inline-flex items-center gap-2.5 text-[10.5px] font-heading font-bold uppercase tracking-[0.26em] text-[#D8CBB7] reveal-up">
+                        <span class="w-6 h-px bg-[#D8CBB7]/70"></span>
+                        <span>Cemara Sore &mdash; Coffee House</span>
+                    </span>
+
+                    <h1 class="font-heading font-black text-[2.75rem] sm:text-6xl lg:text-[5rem] leading-[0.98] tracking-[-0.03em] uppercase reveal-up delay-100">
+                        <span class="block text-white">Kopi yang Pas</span>
+                        <span class="block text-[#D8CBB7]">Untuk Sore</span>
+                        <span class="block text-white">Yang Panjang.</span>
+                    </h1>
+
+                    <p class="text-sm sm:text-base text-white/80 font-body leading-relaxed max-w-lg reveal-up delay-200">
+                        {{ $selfOrderEnabled
+                            ? 'Seduhan bersih, ruang yang teduh, dan waktu yang tidak perlu diburu-buru. Pilih meja favoritmu, lalu pesan langsung dari sini.'
+                            : 'Seduhan bersih, ruang yang teduh, dan waktu yang tidak perlu diburu-buru. Mampir sebentar atau duduk santai sampai malam.' }}
                     </p>
 
-                    {{-- Hero Action Buttons --}}
-                    <div class="pt-2 flex flex-row items-center gap-3 max-w-md reveal-up delay-300">
-                        <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}" 
-                           class="flex-1 sm:flex-initial justify-center px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-95 text-white font-black text-xs sm:text-sm tracking-wide shadow-xl shadow-[#0e382c]/25 hover:shadow-2xl hover:shadow-[#0e382c]/35 hover:-translate-y-0.5 transition-all flex items-center gap-2.5 group">
-                            <i class="fas fa-bag-shopping text-emerald-300 group-hover:scale-110 transition-transform"></i>
-                            <span>Mulai Pesan</span>
-                            <i class="fas fa-arrow-right text-[10px] text-emerald-300 group-hover:translate-x-1 transition-transform"></i>
-                        </a>
-
-                        <a href="#menu-katalog" 
-                           class="shrink-0 px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl bg-white hover:bg-stone-50 active:scale-95 text-slate-800 font-extrabold text-xs sm:text-sm border border-stone-200/90 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-center gap-2 backdrop-blur-sm">
-                            <i class="fas fa-book-open text-[#0e382c]"></i>
-                            <span>Buku Menu</span>
-                        </a>
+                    <div class="pt-2 flex flex-wrap items-center gap-3.5 reveal-up delay-300">
+                        @if($selfOrderEnabled)
+                            <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}"
+                               class="px-8 py-4 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all flex items-center gap-3 group">
+                                <span>Start Self-Order</span>
+                                <i class="fas fa-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
+                            </a>
+                            <a href="#menu-book"
+                               class="px-7 py-4 rounded-full border border-white/30 hover:border-[#D8CBB7] hover:bg-white/10 text-white font-heading font-bold text-xs uppercase tracking-[0.2em] backdrop-blur-xs transition">
+                                Lihat Menu
+                            </a>
+                        @else
+                            <a href="#menu-book"
+                               class="px-8 py-4 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all flex items-center gap-3 group">
+                                <span>Lihat Menu</span>
+                                <i class="fas fa-arrow-down text-[10px] group-hover:translate-y-0.5 transition-transform"></i>
+                            </a>
+                            <a href="#visit"
+                               class="px-7 py-4 rounded-full border border-white/30 hover:border-[#D8CBB7] hover:bg-white/10 text-white font-heading font-bold text-xs uppercase tracking-[0.2em] backdrop-blur-xs transition">
+                                Lokasi Kami
+                            </a>
+                        @endif
                     </div>
-
-                    {{-- Quick Trust Indicators --}}
-                    <div class="pt-6 grid grid-cols-3 gap-4 border-t border-stone-200/70 max-w-lg reveal-up delay-400">
-                        <div>
-                            <span class="text-xl sm:text-2xl font-black text-slate-900 block font-heading">{{ $soldFormatted }}</span>
-                            <span class="text-[11px] font-semibold text-slate-500">Cup Terjual</span>
-                        </div>
-                        <div>
-                            <span class="text-xl sm:text-2xl font-black text-[#0e382c] block font-heading flex items-center gap-1">
-                                <span>4.9</span>
-                                <i class="fas fa-star text-amber-400 text-xs"></i>
-                            </span>
-                            <span class="text-[11px] font-semibold text-slate-500">Rating Pengunjung</span>
-                        </div>
-                        <div>
-                            <span class="text-xl sm:text-2xl font-black text-slate-900 block font-heading">100%</span>
-                            <span class="text-[11px] font-semibold text-slate-500">Biji Kopi Pilihan</span>
-                        </div>
-                    </div>
-
                 </div>
 
-                {{-- Right Column: Showcase Visual Card (Real Photo from Database) --}}
-                <div class="hidden lg:flex lg:col-span-5 justify-end reveal-scale delay-200">
-                    @if($signatures->count() > 0)
-                        @php $leadProduct = $signatures->first(); @endphp
-                        <div class="relative w-full max-w-sm sm:max-w-md">
-                            
-                            {{-- Ambient Glow Aura behind card --}}
-                            <div class="absolute -inset-4 bg-gradient-to-tr from-emerald-200/50 via-amber-100/40 to-transparent rounded-[2.5rem] blur-2xl -z-10 pointer-events-none"></div>
-
-                            <div class="w-full bg-white rounded-3xl p-5 sm:p-6 border border-stone-200/90 shadow-xl relative group animate-float">
-                                
-                                {{-- Photo Container --}}
-                                <div class="w-full aspect-[4/3] rounded-2xl bg-stone-100 overflow-hidden relative shadow-inner mb-5 border border-stone-200/70">
-                                    @if(!empty($leadProduct->image))
-                                        <img src="{{ asset('storage/' . $leadProduct->image) }}" 
-                                             alt="{{ $leadProduct->name }}" 
-                                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                                    @else
-                                        <div class="w-full h-full flex items-center justify-center text-slate-300">
-                                            <i class="fas fa-mug-hot text-5xl"></i>
-                                        </div>
-                                    @endif
-
-                                    {{-- Fore-Style Badge with Luxury Sweep Shine --}}
-                                    <div class="absolute top-3 left-3 {{ $leadProduct->badge_bg ?? 'bg-[#b88646]' }} text-white text-[10.5px] font-black px-3.5 py-1 rounded-full shadow-md {{ $leadProduct->badge_border ?? 'border border-amber-200/40' }} uppercase tracking-wider flex items-center gap-1.5 badge-shine">
-                                        <i class="{{ $leadProduct->badge_icon ?? 'fas fa-star text-amber-100' }} text-[10px]"></i>
-                                        <span>{{ $leadProduct->badge_label ?? 'Best Seller' }}</span>
-                                    </div>
-
-                                </div>
-
-                                {{-- Card Details --}}
-                                <div class="space-y-2">
-                                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 block">
-                                        {{ $leadProduct->category?->name }}
-                                    </span>
-                                    <h3 class="text-xl font-black text-slate-900 font-heading">
-                                        {{ $leadProduct->name }}
-                                    </h3>
-                                    <p class="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                                        {{ !empty($leadProduct->description) ? $leadProduct->description : ($leadProduct->category?->description ?? 'Pilihan racikan kopi & minuman favorit pelanggan di Noli Coffee.') }}
-                                    </p>
-                                </div>
-
-                                {{-- Bottom Action --}}
-                                <div class="pt-4 mt-4 border-t border-stone-200/70 flex items-center justify-between">
-                                    <span class="text-xs text-slate-500 font-medium">Bisa pesan dari meja</span>
-                                    <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $leadProduct->id])) }}" 
-                                       class="px-4 py-2 rounded-xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-95 text-white font-extrabold text-xs transition flex items-center gap-1.5 shadow-2xs">
-                                        <span>Pesan Menu Ini</span>
-                                        <i class="fas fa-arrow-right text-[10px] text-emerald-300"></i>
-                                    </a>
-                                </div>
-
+                {{-- Right: Luxury Floating Concierge Metric Box --}}
+                <div class="lg:col-span-4 reveal-scale delay-300">
+                    <div class="bg-[#0B1E0E]/85 backdrop-blur-xl border border-[#D8CBB7]/25 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xl">
+                        <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+                            <div>
+                                <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.22em] text-[#D8CBB7]/85 block">Di Balik Bar</span>
+                                <span class="font-heading font-black text-base text-white uppercase tracking-[0.06em] mt-0.5 block">
+                                    {{ $setting->shop_name ?? 'Cemara Sore' }}
+                                </span>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-[#F6F2EB] p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+                                <img src="{{ asset('images/brand/cemara-sore-icon.png') }}" alt="Cemara Sore" class="w-full h-full object-contain">
                             </div>
                         </div>
-                    @endif
+
+                        <div class="grid grid-cols-3 divide-x divide-white/10 text-center">
+                            <div class="pr-2">
+                                <span class="font-heading font-black text-xl sm:text-2xl text-[#D8CBB7] leading-none block">{{ $soldFormatted }}</span>
+                                <span class="text-[9px] font-heading font-semibold uppercase tracking-[0.12em] text-white/60 block mt-1.5 whitespace-nowrap">Gelas Tersaji</span>
+                            </div>
+                            <div class="px-2">
+                                <span class="font-heading font-black text-xl sm:text-2xl text-white leading-none block">4.9</span>
+                                <span class="text-[9px] font-heading font-semibold uppercase tracking-[0.12em] text-white/60 block mt-1.5 whitespace-nowrap">Ulasan Tamu</span>
+                            </div>
+                            <div class="pl-2">
+                                @if($selfOrderEnabled)
+                                    <span class="font-heading font-black text-xl sm:text-2xl text-white leading-none block">QR</span>
+                                    <span class="text-[9px] font-heading font-semibold uppercase tracking-[0.12em] text-white/60 block mt-1.5 whitespace-nowrap">Pesan Meja</span>
+                                @else
+                                    <span class="font-heading font-black text-xl sm:text-2xl text-white leading-none block">100%</span>
+                                    <span class="text-[9px] font-heading font-semibold uppercase tracking-[0.12em] text-white/60 block mt-1.5 whitespace-nowrap">Biji Pilihan</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <a href="#tasting-salon"
+                           class="w-full py-3 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#D8CBB7]/20 text-[10px] font-heading font-bold uppercase tracking-[0.18em] text-[#D8CBB7] flex items-center justify-between transition group">
+                            <span>Cek Menu Andalan Barista</span>
+                            <i class="fas fa-arrow-down text-[9px] group-hover:translate-y-0.5 transition-transform"></i>
+                        </a>
+                    </div>
                 </div>
 
             </div>
@@ -208,658 +201,771 @@
     </section>
 
     {{-- ========================================================================= --}}
-    {{-- 4. SIGNATURE SPOTLIGHT (CURATED MENU SHOWCASE)                            --}}
+    {{-- 4. INFINITE EDITORIAL MARQUEE STRIP (#D8CBB7 TEXTURED SAND)               --}}
     {{-- ========================================================================= --}}
-    @if($signatures->count() > 1)
-        <section id="signature-spotlight" class="py-16 sm:py-24 border-b border-stone-200/80 bg-[#faf8f5]">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-                
-                {{-- Header --}}
-                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 reveal-on-scroll">
-                    <div>
-                        <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#0e382c]">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span>Kurasi Barista • Paling Diminati</span>
+    <div class="bg-[#D8CBB7] text-[#102F15] cemara-grain border-y border-[#102F15]/15 py-4 overflow-hidden">
+        <div class="cemara-marquee-track items-center gap-10 font-heading font-black text-[11px] sm:text-xs uppercase tracking-[0.28em]">
+            @for($m = 0; $m < 2; $m++)
+                <div class="flex items-center gap-10 pr-10 shrink-0">
+                    <span>CEMARA SORE</span>
+                    <span class="opacity-40">&diams;</span>
+                    <span>ESPRESSO BAR</span>
+                    <span class="opacity-40">&diams;</span>
+                    <span>SEDUH SEGAR</span>
+                    <span class="opacity-40">&diams;</span>
+                    <span>RUANG TEDUH</span>
+                    <span class="opacity-40">&diams;</span>
+                    <span>KOPI &amp; OBROLAN</span>
+                    <span class="opacity-40">&diams;</span>
+                    <span>{{ $selfOrderEnabled ? 'PESAN DARI MEJA' : 'BUKA SETIAP HARI' }}</span>
+                    <span class="opacity-40">&diams;</span>
+                </div>
+            @endfor
+        </div>
+    </div>
+
+    {{-- ========================================================================= --}}
+    {{-- 5. BRAND MANIFESTO & ASYMMETRIC ARCHITECTURAL GALLERY (#F6F2EB)           --}}
+    {{-- ========================================================================= --}}
+    <section id="manifesto" class="py-20 sm:py-28 lg:py-32 bg-[#F6F2EB]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-16 sm:space-y-24">
+
+            {{-- Manifesto Editorial Statement --}}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start reveal-on-scroll">
+                <div class="lg:col-span-3">
+                    <span class="text-[10.5px] font-heading font-black uppercase tracking-[0.26em] text-[#777777] block">
+                        01 / Cerita Kami
+                    </span>
+                    <div class="w-10 h-px bg-[#102F15]/30 mt-3"></div>
+                </div>
+                <div class="lg:col-span-9">
+                    <h2 class="font-heading font-light text-2xl sm:text-4xl lg:text-[2.75rem] text-[#102F15] leading-[1.24] tracking-[-0.02em]">
+                        Ada jam-jam di sore hari ketika kepala cuma butuh <strong class="font-black">kopi yang benar</strong>, duduk tenang, dan suasana yang tidak berisik. Dari sanalah <strong class="font-black">Cemara Sore</strong> dimulai.
+                    </h2>
+                </div>
+            </div>
+
+            {{-- Asymmetric Architectural Triptych --}}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+                {{-- Left: Tall Editorial Portrait --}}
+                <div class="lg:col-span-5 reveal-on-scroll-left">
+                    <div class="group space-y-3">
+                        <div class="aspect-[3/4] rounded-2xl overflow-hidden bg-[#D8CBB7]/40 border border-[#102F15]/10">
+                            <img src="https://images.unsplash.com/photo-1497935586351-b67a49e012bf?auto=format&fit=crop&w=1000&q=85"
+                                 alt="Seduhan Kopi di Cemara Sore"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000">
                         </div>
-                        <h3 class="text-3xl sm:text-4xl font-black text-slate-900 font-heading tracking-tight mt-1.5">
-                            Menu Pilihan <span class="font-editorial italic font-normal text-[#0e382c]">Favorit.</span>
-                        </h3>
+                        <div class="flex items-center justify-between text-[10px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777] pt-1">
+                            <span>01 &mdash; Dari Meja Bar</span>
+                            <span>House Blend &amp; Single Origin</span>
+                        </div>
                     </div>
-                    <a href="#menu-katalog" class="text-xs font-bold text-stone-700 hover:text-[#0e382c] flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-stone-200/80 shadow-2xs hover:shadow-xs transition group self-start sm:self-auto">
-                        <span>Lihat Semua Menu</span>
-                        <i class="fas fa-arrow-right text-[10px] text-[#0e382c] group-hover:translate-x-1 transition-transform"></i>
-                    </a>
                 </div>
 
-                {{-- Cards Grid (Clean Minimalist Luxury) --}}
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-                    @foreach($signatures->take(4) as $sig)
-                        <div wire:key="sig-{{ $sig->id }}" class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between group reveal-on-scroll stagger-{{ min($loop->iteration, 4) }}">
-                            <div>
-                                {{-- Photo Frame --}}
-                                <div class="w-full aspect-square rounded-2xl bg-stone-50 overflow-hidden relative mb-4 cursor-pointer border border-stone-100"
-                                     wire:click="openQuickView({{ $sig->id }})">
-                                    @if(!empty($sig->image))
-                                        <img src="{{ asset('storage/' . $sig->image) }}" 
-                                             alt="{{ $sig->name }}" 
-                                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                                    @else
-                                        <div class="w-full h-full flex items-center justify-center text-slate-300">
-                                            <i class="fas fa-mug-hot text-4xl"></i>
-                                        </div>
-                                    @endif
+                {{-- Right: Landscape Architecture + 3-Column Craft Ledger --}}
+                <div class="lg:col-span-7 space-y-10 lg:pt-12 reveal-on-scroll-right">
+                    <div class="group space-y-3">
+                        <div class="aspect-[16/10] rounded-2xl overflow-hidden bg-[#D8CBB7]/40 border border-[#102F15]/10">
+                            <img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1400&q=85"
+                                 alt="Interior Cemara Sore"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000">
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777] pt-1">
+                            <span>02 &mdash; Sudut Favorit</span>
+                            <span>Cahaya Sore</span>
+                        </div>
+                    </div>
 
-                                    {{-- Fore-Style Badge: Best Seller, Top Ordered, Most Popular with Sweep Shine --}}
-                                    <div class="absolute top-2.5 left-2.5 z-10">
-                                        <span class="{{ $sig->badge_bg ?? 'bg-[#0e382c]' }} text-white text-[10px] font-black px-3 py-1 rounded-full shadow-xs {{ $sig->badge_border ?? 'border border-emerald-400/30' }} uppercase tracking-wider flex items-center gap-1.5 badge-shine">
-                                            <i class="{{ $sig->badge_icon ?? 'fas fa-award text-emerald-300' }} text-[9px]"></i>
-                                            <span>{{ $sig->badge_label ?? 'Top Ordered' }}</span>
-                                        </span>
+                    {{-- Precision Craft Pillars --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-[#102F15]/15">
+                        <div class="space-y-2">
+                            <span class="font-heading font-black text-xs tracking-[0.18em] text-[#102F15] block">I. BIJI KOPI JUJUR</span>
+                            <p class="text-xs text-[#777777] leading-relaxed">
+                                Biji kopi dengan rasa yang bersih—tidak pahit gosong, enak diminum hitam polos maupun dicampur susu.
+                            </p>
+                        </div>
+                        <div class="space-y-2">
+                            <span class="font-heading font-black text-xs tracking-[0.18em] text-[#102F15] block">II. SEDUH LANGSUNG</span>
+                            <p class="text-xs text-[#777777] leading-relaxed">
+                                Espresso, manual brew, sampai non-kopi baru dibuat saat dipesan supaya rasanya pas sampai tegukan terakhir.
+                            </p>
+                        </div>
+                        <div class="space-y-2">
+                            <span class="font-heading font-black text-xs tracking-[0.18em] text-[#102F15] block">III. BIKIN BETAH</span>
+                            <p class="text-xs text-[#777777] leading-relaxed">
+                                {{ $selfOrderEnabled
+                                    ? 'Jarak meja lega, suasana tenang, dan kamu bisa pesan langsung dari kursi tanpa perlu antre.'
+                                    : 'Cahaya hangat, jarak meja yang lega, dan udara teduh. Enak buat kerja sendiri atau ngobrol lama.' }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    {{-- ========================================================================= --}}
+    {{-- 6. THE TASTING SALON (DARK PINE #102F15 ASYMMETRIC SIGNATURE SHOWCASE)    --}}
+    {{-- ========================================================================= --}}
+    @if($signatures->count() > 0)
+        @php
+            $leadSig = $signatures->first();
+            $otherSigs = $signatures->slice(1, 3);
+        @endphp
+        <section id="tasting-salon" class="py-20 sm:py-28 lg:py-32 bg-[#102F15] text-white cemara-grain relative overflow-hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-14 sm:space-y-20 relative z-10">
+
+                {{-- Section Header --}}
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#D8CBB7]/20 reveal-on-scroll">
+                    <div>
+                        <span class="text-[10.5px] font-heading font-bold uppercase tracking-[0.26em] text-[#D8CBB7] block">
+                            02 / Menu Andalan
+                        </span>
+                        <h2 class="font-heading font-black text-3xl sm:text-5xl uppercase tracking-[-0.02em] text-white mt-2">
+                            Pilihan Dari Bar.
+                        </h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-[#D8CBB7]/80 max-w-sm leading-relaxed">
+                        Menu yang paling sering dipesan ulang—pas buat kamu yang baru pertama kali mampir ke Cemara Sore.
+                    </p>
+                </div>
+
+                {{-- Lead Signature #01 (Full-Width Asymmetric Spotlight) --}}
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center reveal-on-scroll">
+                    <div class="lg:col-span-7">
+                        <div class="aspect-[16/10] rounded-2xl overflow-hidden bg-[#091E0C] border border-[#D8CBB7]/20 relative group cursor-pointer"
+                             wire:click="openQuickView({{ $leadSig->id }})">
+                            @if(!empty($leadSig->image))
+                                <img src="{{ asset('storage/' . $leadSig->image) }}"
+                                     alt="{{ $leadSig->name }}"
+                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000">
+                            @else
+                                <div class="w-full h-full flex items-center justify-center bg-[#091E0C]">
+                                    <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}" alt="Cemara Sore" class="h-14 opacity-30">
+                                </div>
+                            @endif
+                            <div class="absolute top-4 left-4 px-3.5 py-1.5 rounded-full bg-[#091E0C]/85 backdrop-blur-md border border-[#D8CBB7]/35 text-[#D8CBB7] text-[10px] font-heading font-bold uppercase tracking-[0.2em]">
+                                No. 01 &bull; {{ $leadSig->badge_label ?? 'Favorit' }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 space-y-5">
+                        <span class="font-heading font-black text-6xl sm:text-7xl text-[#D8CBB7]/20 leading-none block select-none">01</span>
+                        <div class="space-y-2 -mt-6">
+                            <span class="text-[10.5px] font-heading font-bold uppercase tracking-[0.24em] text-[#D8CBB7] block">
+                                {{ $leadSig->category?->name ?? 'Menu Andalan' }}
+                            </span>
+                            <h3 class="font-heading font-black text-2xl sm:text-4xl text-white uppercase tracking-tight cursor-pointer hover:text-[#D8CBB7] transition"
+                                wire:click="openQuickView({{ $leadSig->id }})">
+                                {{ $leadSig->name }}
+                            </h3>
+                            <p class="text-xs sm:text-sm text-white/75 leading-relaxed pt-1">
+                                {{ !empty($leadSig->description) ? $leadSig->description : ($leadSig->category?->description ?? 'Menu andalan bar Cemara Sore dengan rasa yang seimbang dan tekstur lembut.') }}
+                            </p>
+                        </div>
+
+                        <div class="pt-4 border-t border-[#D8CBB7]/20 flex items-center justify-between gap-4">
+                            <div>
+                                <span class="text-[9.5px] font-heading uppercase tracking-[0.2em] text-[#D8CBB7]/70 block">Harga</span>
+                                <span class="font-heading font-black text-2xl text-white">
+                                    Rp {{ number_format($leadSig->price, 0, ',', '.') }}
+                                </span>
+                            </div>
+                            @if($selfOrderEnabled)
+                                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $leadSig->id])) }}"
+                                   class="px-6 py-3.5 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-[11px] uppercase tracking-[0.18em] transition flex items-center gap-2">
+                                    <span>Pesan Menu Ini</span>
+                                    <i class="fas fa-arrow-right text-[9px]"></i>
+                                </a>
+                            @else
+                                <button type="button"
+                                        wire:click="openQuickView({{ $leadSig->id }})"
+                                        class="px-6 py-3.5 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-[11px] uppercase tracking-[0.18em] transition flex items-center gap-2">
+                                    <span>Detail Menu</span>
+                                    <i class="fas fa-arrow-right text-[9px]"></i>
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Remaining Signatures (#02 - #04) in Luxury Portrait Gallery --}}
+                @if($otherSigs->isNotEmpty())
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 pt-6 border-t border-[#D8CBB7]/15">
+                        @foreach($otherSigs as $sig)
+                            @php $num = str_pad($loop->iteration + 1, 2, '0', STR_PAD_LEFT); @endphp
+                            <div wire:key="sig-salon-{{ $sig->id }}"
+                                 class="group flex flex-col justify-between space-y-4 reveal-on-scroll stagger-{{ $loop->iteration }}">
+                                <div class="space-y-4">
+                                    <div class="flex items-center justify-between text-[10px] font-heading font-bold uppercase tracking-[0.22em] text-[#D8CBB7]/75">
+                                        <span>No. {{ $num }}</span>
+                                        <span>{{ $sig->badge_label ?? 'Favorit' }}</span>
                                     </div>
 
-                                    {{-- Quick View Floating Indicator --}}
-                                    <div class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-stone-600 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm text-xs">
-                                        <i class="fas fa-eye text-[10px]"></i>
+                                    <div class="aspect-[4/5] rounded-2xl overflow-hidden bg-[#091E0C] border border-[#D8CBB7]/20 relative cursor-pointer"
+                                         wire:click="openQuickView({{ $sig->id }})">
+                                        @if(!empty($sig->image))
+                                            <img src="{{ asset('storage/' . $sig->image) }}"
+                                                 alt="{{ $sig->name }}"
+                                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000">
+                                        @else
+                                            <div class="w-full h-full flex items-center justify-center text-[#D8CBB7]/25">
+                                                <i class="fas fa-mug-hot text-4xl"></i>
+                                            </div>
+                                        @endif
+
+                                        <div class="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#091E0C]/85 backdrop-blur-md border border-[#D8CBB7]/25 text-white font-heading font-bold text-xs">
+                                            Rp {{ number_format($sig->price, 0, ',', '.') }}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#D8CBB7]/70 block">
+                                            {{ $sig->category?->name }}
+                                        </span>
+                                        <h3 class="font-heading font-extrabold text-lg text-white mt-1 cursor-pointer group-hover:text-[#D8CBB7] transition line-clamp-1"
+                                            wire:click="openQuickView({{ $sig->id }})">
+                                            {{ $sig->name }}
+                                        </h3>
+                                        <p class="text-xs text-white/65 line-clamp-2 mt-1 leading-relaxed">
+                                            {{ !empty($sig->description) ? $sig->description : ($sig->category?->description ?? 'Menu segar buatan tim bar Cemara Sore.') }}
+                                        </p>
                                     </div>
                                 </div>
 
-                                {{-- Meta --}}
-                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 block">
-                                    {{ $sig->category?->name }}
-                                </span>
-                                <h4 class="text-base font-bold text-slate-900 mt-0.5 font-heading group-hover:text-[#0e382c] transition cursor-pointer line-clamp-1"
-                                    wire:click="openQuickView({{ $sig->id }})">
-                                    {{ $sig->name }}
-                                </h4>
-                                <p class="text-xs text-stone-500 line-clamp-2 mt-1 leading-relaxed">
-                                    {{ !empty($sig->description) ? $sig->description : ($sig->category?->description ?? 'Pilihan racikan istimewa barista Noli.') }}
-                                </p>
+                                <div class="pt-3 border-t border-[#D8CBB7]/15 flex items-center justify-between">
+                                    <button type="button"
+                                            wire:click="openQuickView({{ $sig->id }})"
+                                            class="text-[10.5px] font-heading font-bold uppercase tracking-[0.18em] text-[#D8CBB7]/80 hover:text-white transition flex items-center gap-1.5">
+                                        <span>Lihat Detail</span>
+                                        @if(!$selfOrderEnabled)
+                                            <i class="fas fa-arrow-right text-[9px]"></i>
+                                        @endif
+                                    </button>
+                                    @if($selfOrderEnabled)
+                                        <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $sig->id])) }}"
+                                           class="px-4 py-2 rounded-full border border-[#D8CBB7]/40 hover:bg-[#D8CBB7] hover:text-[#102F15] text-white font-heading font-bold text-[10.5px] uppercase tracking-[0.16em] transition">
+                                            Pesan +
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
-
-                            {{-- Footer: Price & Order --}}
-                            <div class="pt-3.5 mt-3.5 border-t border-stone-100 flex items-center justify-between gap-2">
-                                <span class="text-base font-black text-slate-900 font-heading">
-                                    Rp {{ number_format($sig->price, 0, ',', '.') }}
-                                </span>
-                                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $sig->id])) }}" 
-                                   class="px-3.5 py-2 rounded-xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-2xs hover:shadow-xs">
-                                    <span>Pesan</span>
-                                    <i class="fas fa-plus text-[9px] text-emerald-300"></i>
-                                </a>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
+                        @endforeach
+                    </div>
+                @endif
 
             </div>
         </section>
     @endif
 
     {{-- ========================================================================= --}}
-    {{-- 5. ABOUT NOLI SPACE (OUR STORY & PURPOSE)                                 --}}
+    {{-- 7. THE MENU BOOK — SWISS FINE-DINING INTERACTIVE LEDGER (#FFFFFF)         --}}
     {{-- ========================================================================= --}}
-    <section id="tentang-noli" class="py-16 sm:py-24 bg-white border-b border-stone-200/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
-                
-                {{-- Left Image Showcase (Focus on Coffee Craft & Barista Dedication) --}}
-                <div class="lg:col-span-6 reveal-on-scroll-left">
-                    <div class="relative rounded-[2rem] overflow-hidden shadow-xl border border-stone-200/90 aspect-[4/3] group">
-                        <img src="https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=1200&q=80" 
-                             alt="Seni Meracik Kopi Noli Coffee" 
-                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent flex items-end p-6 sm:p-8">
-                            <div class="text-white">
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-300 block">Artisan & Quality Craft</span>
-                                <h4 class="text-lg sm:text-xl font-black font-heading mt-0.5">Dedikasi Rasa di Setiap Seduhan.</h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    <main id="menu-book" class="py-20 sm:py-28 lg:py-32 bg-white border-b border-[#102F15]/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-10">
 
-                {{-- Right Narrative --}}
-                <div class="lg:col-span-6 space-y-5 reveal-on-scroll-right">
-                    <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#0e382c]">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Filosofi & Cerita Rasa</span>
-                    </div>
-                    <h3 class="text-3xl sm:text-4xl font-black text-slate-900 font-heading leading-tight tracking-tight mt-1.5">
-                        Diracik Sepenuh Hati, <span class="font-editorial italic font-normal text-[#0e382c]">untuk Setiap Momenmu.</span>
-                    </h3>
-                    <div class="space-y-3.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                        <p>
-                            Berawal dari kecintaan terhadap aroma dan cita rasa kopi sejati, <strong>Noli Coffee & Space</strong> hadir di Slawi Kulon untuk menyajikan racikan istimewa yang menemani setiap obrolan, ide kreatif, dan momen santaimu.
-                        </p>
-                        <p>
-                            Setiap cangkir melalui proses ekstraksi yang presisi menggunakan biji kopi pilihan terbaik. Dipadukan dengan aneka kreasi minuman segar khas Noli, kami berkomitmen memberikan pengalaman rasa yang konsisten dan berkesan di setiap tegukan.
-                        </p>
-                    </div>
-
-                    <div class="pt-3 flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs font-bold text-stone-800">
-                        <div class="px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200/70 flex items-center gap-2">
-                            <i class="fas fa-check text-emerald-600 text-[11px]"></i>
-                            <span>Biji Kopi Pilihan</span>
-                        </div>
-                        <div class="px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200/70 flex items-center gap-2">
-                            <i class="fas fa-check text-emerald-600 text-[11px]"></i>
-                            <span>Ekstraksi Presisi</span>
-                        </div>
-                        <div class="px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200/70 flex items-center gap-2">
-                            <i class="fas fa-check text-emerald-600 text-[11px]"></i>
-                            <span>Racikan Khas Barista</span>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    {{-- ========================================================================= --}}
-    {{-- 6. FULL DIGITAL MENU CATALOG (AUTHENTIC DATABASE PRODUCTS)                --}}
-    {{-- ========================================================================= --}}
-    <main id="menu-katalog" class="py-16 sm:py-24 bg-[#faf8f5] border-b border-stone-200/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            
-            {{-- Header & Search --}}
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 reveal-on-scroll">
+            {{-- Editorial Menu Header + Minimalist Underline Search --}}
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 reveal-on-scroll">
                 <div>
-                    <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#0e382c]">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Katalog Menu Digital</span>
-                    </div>
-                    <h3 class="text-3xl sm:text-4xl font-black text-slate-900 font-heading tracking-tight mt-1.5">
-                        Eksplorasi Rasa <span class="font-editorial italic font-normal text-[#0e382c]">Noli Coffee.</span>
-                    </h3>
-                    <p class="text-xs sm:text-sm text-stone-500 mt-1">
-                        Pilih menu favoritmu, klik untuk melihat komposisi, atau pesan langsung dari meja tanpa antre.
-                    </p>
+                    <span class="text-[10.5px] font-heading font-black uppercase tracking-[0.26em] text-[#777777] block">
+                        03 / Daftar Menu
+                    </span>
+                    <h2 class="font-heading font-black text-3xl sm:text-5xl text-[#102F15] uppercase tracking-[-0.02em] mt-2">
+                        Buku Menu.
+                    </h2>
                 </div>
 
-                {{-- Clean Search --}}
+                {{-- Minimalist Architectural Bottom-Border Search --}}
                 <div class="w-full md:w-80 relative">
-                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
-                    <input type="text" 
-                           wire:model.live.debounce.300ms="search" 
-                           placeholder="Cari kopi, matcha, pastry..." 
-                           class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-stone-200/90 text-xs font-medium text-slate-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#0e382c] shadow-xs transition">
+                    <i class="fas fa-search absolute left-0 top-1/2 -translate-y-1/2 text-[#777777] text-xs"></i>
+                    <input type="text"
+                           wire:model.live.debounce.300ms="search"
+                           placeholder="Cari kopi, teh, atau camilan..."
+                           class="w-full pl-7 pr-8 py-3 bg-transparent border-b-2 border-[#102F15]/20 focus:border-[#102F15] text-xs sm:text-sm font-medium text-[#102F15] placeholder-[#777777] focus:outline-none transition">
                     @if(!empty($search))
-                        <button type="button" wire:click="$set('search', '')" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600">
-                            <i class="fas fa-times-circle text-xs"></i>
+                        <button type="button" wire:click="$set('search', '')" class="absolute right-0 top-1/2 -translate-y-1/2 text-[#777777] hover:text-[#102F15]">
+                            <i class="fas fa-times text-xs"></i>
                         </button>
                     @endif
                 </div>
             </div>
 
-            {{-- Category Filter Bar --}}
-            <div class="sticky top-[76px] sm:top-[80px] z-30 bg-[#faf8f5]/95 backdrop-blur-md py-2.5 -mx-4 px-4 sm:mx-0 sm:px-0">
-                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-                    <button type="button" 
+            {{-- Sticky Underlined Architectural Category Tabs --}}
+            <div class="sticky top-[62px] sm:top-[68px] z-30 bg-white/95 backdrop-blur-md border-y border-[#102F15]/12 -mx-4 px-4 sm:mx-0 sm:px-0">
+                <div class="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar">
+                    <button type="button"
                             wire:click="selectCategory('all')"
-                            class="px-5 py-2.5 rounded-2xl text-xs font-black whitespace-nowrap transition-all flex items-center gap-2 {{ $selectedCategory === 'all' ? 'bg-[#0e382c] text-white shadow-md shadow-[#0e382c]/20' : 'bg-white border border-stone-200/80 text-stone-700 hover:bg-stone-50' }}">
-                        <i class="fas fa-border-all text-[11px]"></i>
-                        <span>Semua Menu</span>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded-full {{ $selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-500' }}">
-                            {{ $products->count() }}
-                        </span>
+                            class="py-4 text-[11px] font-heading font-black uppercase tracking-[0.18em] whitespace-nowrap border-b-2 transition-all flex items-center gap-2 {{ $selectedCategory === 'all' ? 'border-[#102F15] text-[#102F15]' : 'border-transparent text-[#777777] hover:text-[#102F15]' }}">
+                        <span>Semua</span>
+                        <span class="text-[10px] font-normal opacity-60">({{ $products->count() }})</span>
                     </button>
 
                     @foreach($categories as $cat)
-                        <button type="button" 
+                        <button type="button"
                                 wire:click="selectCategory({{ $cat->id }})"
-                                class="px-5 py-2.5 rounded-2xl text-xs font-black whitespace-nowrap transition-all flex items-center gap-2 {{ $selectedCategory == $cat->id ? 'bg-[#0e382c] text-white shadow-md shadow-[#0e382c]/20' : 'bg-white border border-stone-200/80 text-stone-700 hover:bg-stone-50' }}">
+                                class="py-4 text-[11px] font-heading font-black uppercase tracking-[0.18em] whitespace-nowrap border-b-2 transition-all flex items-center gap-2 {{ $selectedCategory == $cat->id ? 'border-[#102F15] text-[#102F15]' : 'border-transparent text-[#777777] hover:text-[#102F15]' }}">
                             <span>{{ $cat->name }}</span>
-                            <span class="text-[10px] px-1.5 py-0.5 rounded-full {{ $selectedCategory == $cat->id ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-500' }}">
-                                {{ $cat->products_count }}
-                            </span>
+                            <span class="text-[10px] font-normal opacity-60">({{ $cat->products_count }})</span>
                         </button>
                     @endforeach
                 </div>
             </div>
 
-            {{-- Products Grid --}}
+            {{-- Fine-Dining 2-Column Menu Ledger --}}
             @if($products->isEmpty())
-                <div class="bg-white rounded-3xl p-12 text-center border border-stone-200/80 shadow-xs">
-                    <div class="w-14 h-14 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-3 text-2xl">
-                        <i class="fas fa-mug-hot"></i>
-                    </div>
-                    <h4 class="text-sm font-black text-slate-800">Menu Tidak Ditemukan</h4>
-                    <p class="text-xs text-stone-500 mt-1">Coba gunakan kata kunci pencarian yang lain.</p>
+                <div class="py-16 text-center bg-[#F6F2EB] rounded-2xl border border-[#102F15]/10">
+                    <i class="fas fa-mug-hot text-3xl text-[#102F15]/30 mb-3 block"></i>
+                    <h3 class="font-heading font-black text-sm uppercase tracking-[0.18em] text-[#102F15]">Menu Tidak Ditemukan</h3>
+                    <p class="text-xs text-[#777777] mt-1">Coba kata kunci atau kategori lainnya.</p>
                 </div>
             @else
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-2">
                     @foreach($products as $product)
-                        <div wire:key="prod-{{ $product->id }}" class="bg-white rounded-3xl p-3.5 sm:p-4 border border-stone-200/80 shadow-xs flex flex-col justify-between group hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 reveal-on-scroll stagger-{{ (($loop->index % 4) + 1) }}">
-                            
-                            <div>
-                                {{-- Thumbnail --}}
-                                <div class="w-full aspect-square rounded-2xl bg-stone-50 overflow-hidden relative mb-3 cursor-pointer border border-stone-100"
-                                     wire:click="openQuickView({{ $product->id }})">
-                                    @if(!empty($product->image))
-                                        <img src="{{ asset('storage/' . $product->image) }}" 
-                                             alt="{{ $product->name }}" 
-                                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                                    @else
-                                        <div class="w-full h-full flex flex-col items-center justify-center text-slate-300 bg-stone-50">
-                                            <i class="fas fa-coffee text-3xl mb-1 text-slate-300"></i>
-                                            <span class="text-[9px] text-stone-400 font-bold uppercase">{{ $product->category?->name ?? 'Menu' }}</span>
-                                        </div>
-                                    @endif
-                                </div>
+                        <div wire:key="ledger-prod-{{ $product->id }}"
+                             class="group py-5 border-b border-[#102F15]/10 flex items-center gap-4 sm:gap-5 hover:bg-[#F6F2EB]/65 -mx-3 px-3 rounded-xl transition-colors duration-300">
 
-                                {{-- Category & Title --}}
-                                <span class="text-[9.5px] font-black uppercase tracking-wider text-emerald-800 block">
+                            {{-- Crisp Square Photo Frame --}}
+                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[#EFE9DF] overflow-hidden shrink-0 border border-[#102F15]/8 cursor-pointer relative"
+                                 wire:click="openQuickView({{ $product->id }})">
+                                @if(!empty($product->image))
+                                    <img src="{{ asset('storage/' . $product->image) }}"
+                                         alt="{{ $product->name }}"
+                                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
+                                @else
+                                    <div class="w-full h-full flex items-center justify-center text-[#102F15]/25">
+                                        <i class="fas fa-mug-hot text-2xl"></i>
+                                    </div>
+                                @endif
+                            </div>
+
+                            {{-- Editorial Menu Entry --}}
+                            <div class="flex-1 min-w-0">
+                                <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777] block">
                                     {{ $product->category?->name }}
                                 </span>
-                                <h4 class="text-xs sm:text-sm font-bold text-slate-900 font-heading leading-tight mt-0.5 line-clamp-1 cursor-pointer hover:text-[#0e382c] transition"
-                                    wire:click="openQuickView({{ $product->id }})"
-                                    title="{{ $product->name }}">
-                                    {{ $product->name }}
-                                </h4>
 
-                                {{-- Description from DB --}}
-                                <p class="text-[11px] text-stone-500 line-clamp-2 mt-1 leading-relaxed">
-                                    {{ !empty($product->description) ? $product->description : ($product->category?->description ?? 'Racikan pilihan istimewa barista Noli.') }}
+                                <div class="flex items-baseline gap-1 mt-0.5">
+                                    <h3 class="font-heading font-extrabold text-sm sm:text-base text-[#102F15] truncate cursor-pointer group-hover:underline"
+                                        wire:click="openQuickView({{ $product->id }})"
+                                        title="{{ $product->name }}">
+                                        {{ $product->name }}
+                                    </h3>
+                                    <span class="menu-leader hidden sm:block"></span>
+                                    <span class="font-heading font-black text-sm sm:text-base text-[#102F15] shrink-0 ml-auto sm:ml-0">
+                                        Rp {{ number_format($product->price, 0, ',', '.') }}
+                                    </span>
+                                </div>
+
+                                <p class="text-xs text-[#777777] line-clamp-2 mt-1 leading-relaxed">
+                                    {{ !empty($product->description) ? $product->description : ($product->category?->description ?? 'Menu segar buatan tim bar Cemara Sore.') }}
                                 </p>
                             </div>
 
-                            {{-- Price & Direct Order Action --}}
-                            <div class="pt-3 mt-3 border-t border-stone-100 flex items-center justify-between">
-                                <span class="text-xs sm:text-sm font-black text-slate-900 font-heading">
-                                    Rp {{ number_format($product->price, 0, ',', '.') }}
-                                </span>
-
-                                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $product->id])) }}" 
-                                   class="px-3 py-1.5 rounded-xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-95 text-white text-[11px] font-bold transition flex items-center gap-1 shadow-2xs hover:shadow-xs">
-                                    <span>Pesan</span>
-                                    <i class="fas fa-plus text-[9px] text-emerald-300"></i>
+                            {{-- Minimalist Circular Action Button --}}
+                            @if($selfOrderEnabled)
+                                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $product->id])) }}"
+                                   title="Pesan {{ $product->name }}"
+                                   class="w-10 h-10 rounded-full border border-[#102F15]/25 group-hover:border-[#102F15] bg-white group-hover:bg-[#102F15] text-[#102F15] group-hover:text-[#D8CBB7] active:scale-95 flex items-center justify-center shrink-0 transition-all duration-300">
+                                    <i class="fas fa-plus text-xs"></i>
                                 </a>
-                            </div>
-
+                            @else
+                                <button type="button"
+                                        wire:click="openQuickView({{ $product->id }})"
+                                        title="Detail {{ $product->name }}"
+                                        class="w-9 h-9 rounded-full border border-[#102F15]/20 group-hover:border-[#102F15] bg-white group-hover:bg-[#102F15] text-[#102F15] group-hover:text-[#D8CBB7] active:scale-95 flex items-center justify-center shrink-0 transition-all duration-300">
+                                    <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
+                                </button>
+                            @endif
                         </div>
                     @endforeach
                 </div>
+
+                @if($selfOrderEnabled)
+                    {{-- Bottom Full Menu CTA --}}
+                    <div class="pt-8 flex justify-center">
+                        <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}"
+                           class="px-9 py-4 rounded-full bg-[#102F15] hover:bg-[#1B4622] active:scale-95 text-white font-heading font-black text-xs uppercase tracking-[0.2em] shadow-elevated transition flex items-center gap-3">
+                            <span>Buka Halaman Self-Order Lengkap</span>
+                            <i class="fas fa-arrow-right text-[10px] text-[#D8CBB7]"></i>
+                        </a>
+                    </div>
+                @endif
             @endif
 
         </div>
     </main>
 
     {{-- ========================================================================= --}}
-    {{-- 7. SPACE AMENITIES & EXPERIENCE                                           --}}
+    {{-- 8. FULL-BLEED ARCHITECTURAL SPLIT: SANCTUARY INDEX + BLACK MEMBER CLUB    --}}
     {{-- ========================================================================= --}}
-    <section id="space-fasilitas" class="py-16 sm:py-24 bg-white border-b border-stone-200/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-            
-            <div class="text-center max-w-xl mx-auto space-y-2 reveal-on-scroll">
-                <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#0e382c]">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Kenyamanan & Fasilitas</span>
-                </div>
-                <h3 class="text-3xl sm:text-4xl font-black text-slate-900 font-heading tracking-tight mt-1.5">
-                    Dirancang untuk <span class="font-editorial italic font-normal text-[#0e382c]">Kenyamananmu.</span>
-                </h3>
-                <p class="text-xs sm:text-sm text-stone-500 mt-2 max-w-lg mx-auto">
-                    Bukan sekadar ngopi sebentar, Noli Space siap menemani produktivitas, diskusi hangat, dan relaksasimu.
-                </p>
-            </div>
+    <section id="sanctuary" class="grid grid-cols-1 lg:grid-cols-2">
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-                
-                {{-- Amenity 1 --}}
-                <div class="bg-[#faf8f5] rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between space-y-5 reveal-on-scroll stagger-1 group">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-2xl bg-white border border-stone-200/80 text-[#0e382c] shadow-2xs flex items-center justify-center text-xl group-hover:bg-[#0e382c] group-hover:text-white group-hover:scale-105 transition-all duration-300">
-                            <i class="fas fa-laptop-code"></i>
-                        </div>
-                        <h4 class="text-base sm:text-lg font-black text-slate-900 font-heading group-hover:text-[#0e382c] transition-colors">
-                            Work & Study Friendly
-                        </h4>
-                        <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                            Koneksi WiFi berkecepatan tinggi dengan ketersediaan stopkontak di banyak titik meja untuk kenyamanan laptop dan gadgetmu.
-                        </p>
-                    </div>
-                    <div class="pt-3.5 border-t border-stone-200/60 flex items-center gap-2 text-[11px] font-bold text-emerald-800">
-                        <i class="fas fa-wifi text-[10px]"></i>
-                        <span>WiFi Cepat & Port Charger Melimpah</span>
-                    </div>
+        {{-- Left Half: Warm Textured Sand (#D8CBB7) — The Space Index --}}
+        <div class="bg-[#D8CBB7] text-[#102F15] cemara-grain px-6 sm:px-12 lg:px-16 py-20 sm:py-24 flex flex-col justify-between">
+            <div class="max-w-xl mx-auto lg:ml-auto lg:mr-0 w-full space-y-10 relative z-10">
+                <div>
+                    <span class="text-[10.5px] font-heading font-black uppercase tracking-[0.26em] text-[#102F15]/65 block">
+                        04 / Ruang &amp; Fasilitas
+                    </span>
+                    <h2 class="font-heading font-black text-3xl sm:text-4xl uppercase tracking-[-0.02em] mt-2">
+                        Datang, Duduk, Santai.
+                    </h2>
                 </div>
 
-                {{-- Amenity 2 --}}
-                <div class="bg-[#faf8f5] rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between space-y-5 reveal-on-scroll stagger-2 group">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-2xl bg-white border border-stone-200/80 text-[#0e382c] shadow-2xs flex items-center justify-center text-xl group-hover:bg-[#0e382c] group-hover:text-white group-hover:scale-105 transition-all duration-300">
-                            <i class="fas fa-couch"></i>
+                <div class="divide-y divide-[#102F15]/15 border-y border-[#102F15]/15">
+                    <div class="py-5 flex items-start justify-between gap-4 group">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-heading font-black tracking-[0.2em] text-[#102F15]/55">01</span>
+                            <h3 class="font-heading font-extrabold text-base uppercase tracking-wide">Meja Kerja &amp; WiFi Kencang</h3>
+                            <p class="text-xs text-[#102F15]/80 leading-relaxed">Stopkontak gampang dijangkau dan koneksi stabil buat kamu yang bawa laptop atau lagi kejar tenggat.</p>
                         </div>
-                        <h4 class="text-base sm:text-lg font-black text-slate-900 font-heading group-hover:text-[#0e382c] transition-colors">
-                            Indoor AC & Outdoor
-                        </h4>
-                        <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                            Pilihan ruang dingin ber-AC yang tenang untuk fokus kerja, atau area outdoor yang asri untuk bercengkerama santai di sore hari.
-                        </p>
+                        <i class="fas fa-wifi text-sm text-[#102F15]/60 pt-1"></i>
                     </div>
-                    <div class="pt-3.5 border-t border-stone-200/60 flex items-center gap-2 text-[11px] font-bold text-emerald-800">
-                        <i class="fas fa-wind text-[10px]"></i>
-                        <span>Zona Dingin AC & Semi-Outdoor Asri</span>
+
+                    <div class="py-5 flex items-start justify-between gap-4 group">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-heading font-black tracking-[0.2em] text-[#102F15]/55">02</span>
+                            <h3 class="font-heading font-extrabold text-base uppercase tracking-wide">Indoor Sejuk &amp; Outdoor Teduh</h3>
+                            <p class="text-xs text-[#102F15]/80 leading-relaxed">Mau dingin ber-AC di dalam atau kena angin sore di luar, tinggal pilih sudut yang paling cocok.</p>
+                        </div>
+                        <i class="fas fa-tree text-sm text-[#102F15]/60 pt-1"></i>
                     </div>
-                </div>
 
-                {{-- Amenity 3 --}}
-                <div class="bg-[#faf8f5] rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between space-y-5 reveal-on-scroll stagger-3 group">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-2xl bg-white border border-stone-200/80 text-[#0e382c] shadow-2xs flex items-center justify-center text-xl group-hover:bg-[#0e382c] group-hover:text-white group-hover:scale-105 transition-all duration-300">
-                            <i class="fas fa-heart"></i>
+                    <div class="py-5 flex items-start justify-between gap-4 group">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-heading font-black tracking-[0.2em] text-[#102F15]/55">03</span>
+                            <h3 class="font-heading font-extrabold text-base uppercase tracking-wide">Musholla &amp; Toilet Terawat</h3>
+                            <p class="text-xs text-[#102F15]/80 leading-relaxed">Bersih, wangi, dan nyaman—jadi kamu nggak perlu buru-buru pulang kalau waktu ibadah tiba.</p>
                         </div>
-                        <h4 class="text-base sm:text-lg font-black text-slate-900 font-heading group-hover:text-[#0e382c] transition-colors">
-                            Musholla & Bersih Terjaga
-                        </h4>
-                        <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                            Fasilitas ibadah musholla yang bersih dan toilet terawat untuk memastikan ketenangan dan kenyamanan Anda selama berkunjung.
-                        </p>
+                        <i class="fas fa-mosque text-sm text-[#102F15]/60 pt-1"></i>
                     </div>
-                    <div class="pt-3.5 border-t border-stone-200/60 flex items-center gap-2 text-[11px] font-bold text-emerald-800">
-                        <i class="fas fa-sparkles text-[10px]"></i>
-                        <span>Fasilitas Ibadah & Sanitasi Terawat</span>
-                    </div>
-                </div>
 
-            </div>
-
-        </div>
-    </section>
-
-    {{-- ========================================================================= --}}
-    {{-- 8. CUSTOMER REVIEWS (SOCIAL PROOF)                                        --}}
-    {{-- ========================================================================= --}}
-    <section class="py-16 sm:py-24 bg-[#faf8f5] border-b border-stone-200/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-            
-            <div class="text-center max-w-xl mx-auto space-y-2 reveal-on-scroll">
-                <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#0e382c]">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Kata Pengunjung • Testimoni Hangat</span>
-                </div>
-                <h3 class="text-3xl sm:text-4xl font-black text-slate-900 font-heading tracking-tight mt-1.5">
-                    Kesan Hangat di <span class="font-editorial italic font-normal text-[#0e382c]">Noli Space.</span>
-                </h3>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                
-                {{-- Review 1 --}}
-                <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between space-y-5 reveal-on-scroll stagger-1 group">
-                    <div class="space-y-3.5">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1 text-amber-400 text-xs">
-                                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
-                            </div>
-                            <span class="text-[11px] font-bold text-stone-400 font-mono">5.0 / 5.0</span>
-                        </div>
-                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed font-normal">
-                            "Tempat ngopi paling nyaman di Slawi. Rasa kopinya pas, tempatnya estetik dan bersih banget. Nyaman banget buat nugas berjam-jam."
-                        </p>
-                    </div>
-                    <div class="pt-3.5 border-t border-stone-100 flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-full bg-[#0e382c] text-emerald-200 flex items-center justify-center text-xs font-black shadow-2xs shrink-0">
-                            R
-                        </div>
-                        <div>
-                            <strong class="text-xs font-black text-slate-900 block font-heading">Rizky Pratama</strong>
-                            <span class="text-[10.5px] text-stone-400">Pengunjung Setia • Slawi</span>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Review 2 --}}
-                <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between space-y-5 reveal-on-scroll stagger-2 group">
-                    <div class="space-y-3.5">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1 text-amber-400 text-xs">
-                                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
-                            </div>
-                            <span class="text-[11px] font-bold text-stone-400 font-mono">5.0 / 5.0</span>
-                        </div>
-                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed font-normal">
-                            "Butterscotch Sea Salt-nya juara! Self order lewat HP di mejanya juga praktis banget, nggak perlu ngantre di kasir."
-                        </p>
-                    </div>
-                    <div class="pt-3.5 border-t border-stone-100 flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-full bg-[#0e382c] text-emerald-200 flex items-center justify-center text-xs font-black shadow-2xs shrink-0">
-                            A
-                        </div>
-                        <div>
-                            <strong class="text-xs font-black text-slate-900 block font-heading">Anisa Dian</strong>
-                            <span class="text-[10.5px] text-stone-400">Coffee Enthusiast</span>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Review 3 --}}
-                <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-xs hover:border-[#0e382c]/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 flex flex-col justify-between space-y-5 reveal-on-scroll stagger-3 group">
-                    <div class="space-y-3.5">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1 text-amber-400 text-xs">
-                                <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
-                            </div>
-                            <span class="text-[11px] font-bold text-stone-400 font-mono">5.0 / 5.0</span>
-                        </div>
-                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed font-normal">
-                            "Staff-nya ramah, musholanya bersih dan wangi. Area indoor-nya dingin dan outdoor-nya asik kalau sore ke malam."
-                        </p>
-                    </div>
-                    <div class="pt-3.5 border-t border-stone-100 flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-full bg-[#0e382c] text-emerald-200 flex items-center justify-center text-xs font-black shadow-2xs shrink-0">
-                            B
-                        </div>
-                        <div>
-                            <strong class="text-xs font-black text-slate-900 block font-heading">Bagus Wicaksono</strong>
-                            <span class="text-[10.5px] text-stone-400">WFC Slawi</span>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-    </section>
-
-    {{-- ========================================================================= --}}
-    {{-- 9. LOCATION & CONTACT (GRAND CALLOUT CARD)                                --}}
-    {{-- ========================================================================= --}}
-    <section id="lokasi-kontak" class="py-16 sm:py-24 bg-white border-b border-stone-200/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="relative bg-[#0e382c] rounded-3xl sm:rounded-[2.5rem] p-8 sm:p-14 text-white shadow-2xl border border-emerald-900/60 overflow-hidden reveal-on-scroll-scale">
-                
-                {{-- Ambient Inner Glows --}}
-                <div class="absolute -right-20 -bottom-20 w-80 h-80 bg-emerald-400/15 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="absolute -top-24 -left-24 w-72 h-72 bg-amber-200/10 rounded-full blur-3xl pointer-events-none"></div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-                    
-                    <div class="lg:col-span-8 space-y-4">
-                        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-emerald-300 text-xs font-bold uppercase tracking-widest border border-white/10 backdrop-blur-xs">
-                            <i class="fas fa-location-dot text-[11px]"></i>
-                            <span>Kunjungi Noli Coffee & Space</span>
-                        </span>
-                        
-                        <h3 class="text-3xl sm:text-4xl lg:text-5xl font-black font-heading text-white tracking-tight leading-tight">
-                            Singgah & Rasakan <span class="font-editorial italic font-normal text-emerald-300">Pengalamannya Sendiri.</span>
-                        </h3>
-
-                        <p class="text-xs sm:text-sm text-emerald-100/80 leading-relaxed max-w-xl">
-                            Dari secangkir kopi racikan barista hingga suasana ruang yang tenang dan nyaman, kami menanti kehadiranmu di Slawi Kulon.
-                        </p>
-
-                        <div class="space-y-2.5 pt-2 text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-                            <p class="flex items-start gap-3">
-                                <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300 shrink-0 text-xs">
-                                    <i class="fas fa-map-pin"></i>
-                                </span>
-                                <span class="pt-0.5">{{ $setting->address ?? 'Jl. Kh Wahid Hasyim, Slawi Kulon Kec. Slawi, Kab. Tegal' }}</span>
-                            </p>
-                            <p class="flex items-center gap-3">
-                                <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300 shrink-0 text-xs">
-                                    <i class="fas fa-clock"></i>
-                                </span>
-                                <span>Buka Setiap Hari: <strong class="text-white">08:00 - 22:00 WIB</strong></span>
-                            </p>
-                            @if(!empty($setting->phone))
-                                <p class="flex items-center gap-3">
-                                    <span class="w-7 h-7 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300 shrink-0 text-xs">
-                                        <i class="fab fa-whatsapp"></i>
-                                    </span>
-                                    <span>Kontak WhatsApp: <strong class="text-white">{{ $setting->phone }}</strong></span>
-                                </p>
+                    <div class="py-5 flex items-start justify-between gap-4 group">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-heading font-black tracking-[0.2em] text-[#102F15]/55">04</span>
+                            @if($selfOrderEnabled)
+                                <h3 class="font-heading font-extrabold text-base uppercase tracking-wide">Pesan Langsung Dari Meja</h3>
+                                <p class="text-xs text-[#102F15]/80 leading-relaxed">Scan QR di meja dan bayar lewat QRIS—tinggal duduk, pesanan segar langsung kami antar.</p>
+                            @else
+                                <h3 class="font-heading font-extrabold text-base uppercase tracking-wide">Ngobrol Langsung di Bar</h3>
+                                <p class="text-xs text-[#102F15]/80 leading-relaxed">Bingung pilih menu? Bilang saja ke barista suka kopi yang creamy, bold, atau segar—biar kami bantu pilihkan.</p>
                             @endif
                         </div>
+                        <i class="fas {{ $selfOrderEnabled ? 'fa-qrcode' : 'fa-mug-hot' }} text-sm text-[#102F15]/60 pt-1"></i>
                     </div>
-
-                    <div class="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3">
-                        <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}" 
-                           class="w-full py-4 px-6 rounded-2xl bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-[#0e382c] font-black text-xs sm:text-sm text-center shadow-lg shadow-emerald-950/25 transition flex items-center justify-center gap-2 group">
-                            <i class="fas fa-bag-shopping group-hover:scale-110 transition-transform"></i>
-                            <span>Pesan Sekarang (Self-Order)</span>
-                        </a>
-
-                        <a href="https://maps.google.com/?q={{ urlencode($setting->address ?? 'Noli Coffee Space Slawi') }}" 
-                           target="_blank"
-                           class="w-full py-4 px-6 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-95 text-white font-bold text-xs sm:text-sm text-center border border-white/20 transition flex items-center justify-center gap-2 backdrop-blur-xs group">
-                            <i class="fas fa-map-location-dot text-emerald-300 group-hover:scale-110 transition-transform"></i>
-                            <span>Buka di Google Maps</span>
-                        </a>
-                    </div>
-
                 </div>
             </div>
+        </div>
+
+        {{-- Right Half: Deep Obsidian Black (#0A0A0A) — Cemara Sore Privilege Card --}}
+        <div class="bg-[#0A0A0A] text-white px-6 sm:px-12 lg:px-16 py-20 sm:py-24 flex flex-col justify-center relative overflow-hidden">
+            <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-[#102F15]/50 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="max-w-xl mx-auto lg:mr-auto lg:ml-0 w-full space-y-8 relative z-10">
+                <div>
+                    <span class="text-[10.5px] font-heading font-bold uppercase tracking-[0.26em] text-[#D8CBB7] block">
+                        05 / Member Cemara Sore
+                    </span>
+                    <h2 class="font-heading font-black text-3xl sm:text-4xl uppercase tracking-[-0.02em] mt-2">
+                        Kumpulkan Poinnya.
+                    </h2>
+                    <p class="text-xs sm:text-sm text-[#999999] mt-3 leading-relaxed">
+                        Tiap kali jajan di Cemara Sore, poin otomatis masuk lewat nomor WhatsApp atau struk belanja. Nanti bisa langsung dipakai buat potongan.
+                    </p>
+                </div>
+
+                {{-- Luxury Matte Pine & Sand Foil Digital Card Mockup --}}
+                <div class="relative rounded-2xl bg-gradient-to-br from-[#163C1C] via-[#102F15] to-[#08190B] border border-[#D8CBB7]/30 p-6 sm:p-8 shadow-2xl overflow-hidden group">
+                    <div class="absolute -top-16 -right-16 w-48 h-48 bg-[#D8CBB7]/12 rounded-full blur-2xl pointer-events-none"></div>
+                    <div class="flex items-start justify-between gap-4">
+                        <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}" alt="Cemara Sore" class="h-10 w-auto object-contain">
+                        <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.24em] text-[#D8CBB7] px-3 py-1 rounded-full border border-[#D8CBB7]/30">
+                            Member
+                        </span>
+                    </div>
+                    <div class="mt-10 flex items-end justify-between gap-4">
+                        <div>
+                            <span class="text-[9px] font-heading uppercase tracking-[0.22em] text-[#D8CBB7]/65 block">Kartu Member Digital</span>
+                            <span class="font-heading font-bold text-sm sm:text-base tracking-[0.12em] text-white uppercase mt-1 block">
+                                Tukar Poin Jadi Potongan
+                            </span>
+                        </div>
+                        <div class="w-10 h-7 rounded-md bg-gradient-to-br from-[#EFE6D7] via-[#D8CBB7] to-[#A9987F] opacity-90"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="{{ route('customer.member') }}"
+                       class="px-7 py-3.5 rounded-full bg-[#D8CBB7] hover:bg-white text-[#102F15] font-heading font-black text-[11px] uppercase tracking-[0.18em] transition flex items-center gap-2">
+                        <span>Cek Poin Saya</span>
+                        <i class="fas fa-arrow-right text-[9px]"></i>
+                    </a>
+                    <a href="{{ route('customer.claim') }}"
+                       class="px-6 py-3.5 rounded-full border border-white/20 hover:border-[#D8CBB7] text-white font-heading font-bold text-[11px] uppercase tracking-[0.18em] transition">
+                        Klaim Struk
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    {{-- ========================================================================= --}}
+    {{-- 9. EDITORIAL GUEST JOURNAL (MINIMALIST MAGAZINE PULL-QUOTES)              --}}
+    {{-- ========================================================================= --}}
+    <section class="py-20 sm:py-24 bg-[#F6F2EB] border-b border-[#102F15]/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-12">
+
+            <div class="flex items-end justify-between gap-4 reveal-on-scroll">
+                <div>
+                    <span class="text-[10.5px] font-heading font-black uppercase tracking-[0.26em] text-[#777777] block">
+                        06 / Kata Mereka
+                    </span>
+                    <h2 class="font-heading font-black text-2xl sm:text-4xl text-[#102F15] uppercase tracking-tight mt-2">
+                        Yang Sering Mereka Bilang.
+                    </h2>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#102F15]/15 border-y border-[#102F15]/15">
+                <blockquote class="py-8 md:py-10 md:pr-8 flex flex-col justify-between space-y-6 reveal-on-scroll stagger-1">
+                    <p class="font-heading font-normal text-base sm:text-lg text-[#102F15] leading-relaxed">
+                        &ldquo;Akhirnya nemu tempat ngopi yang nggak berisik dan kopinya beneran enak. Datang jam tiga sore, tahu-tahu udah malam.&rdquo;
+                    </p>
+                    <footer class="text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777]">
+                        Raka M. &mdash; Pelanggan Tetap
+                    </footer>
+                </blockquote>
+
+                <blockquote class="py-8 md:py-10 md:px-8 flex flex-col justify-between space-y-6 reveal-on-scroll stagger-2">
+                    <p class="font-heading font-normal text-base sm:text-lg text-[#102F15] leading-relaxed">
+                        &ldquo;{{ $selfOrderEnabled
+                            ? 'Signature latte-nya seimbang, manisnya nggak nutupin rasa kopi. Pesan dari meja juga cepet banget.'
+                            : 'Signature latte-nya seimbang banget, manisnya nggak nutupin rasa kopi. Baristanya juga enak diajak ngobrol.' }}&rdquo;
+                    </p>
+                    <footer class="text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777]">
+                        Nadia P. &mdash; Penikmat Kopi
+                    </footer>
+                </blockquote>
+
+                <blockquote class="py-8 md:py-10 md:pl-8 flex flex-col justify-between space-y-6 reveal-on-scroll stagger-3">
+                    <p class="font-heading font-normal text-base sm:text-lg text-[#102F15] leading-relaxed">
+                        &ldquo;Paling suka duduk di area luar pas jam empat sore. Adem, bersih, mushollanya juga rapi banget.&rdquo;
+                    </p>
+                    <footer class="text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777]">
+                        Bagas W. &mdash; Kerja Dari Kafe
+                    </footer>
+                </blockquote>
+            </div>
+
         </div>
     </section>
 
     {{-- ========================================================================= --}}
-    {{-- 10. EDITORIAL FOOTER                                                      --}}
+    {{-- 10. VISIT BAND & CLEAN OBSIDIAN FOOTER                                    --}}
     {{-- ========================================================================= --}}
-    <footer class="bg-white py-12 text-xs text-stone-500">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-                <div>
-                    <strong class="text-slate-900 font-black text-sm block font-heading">{{ $setting->shop_name ?? 'Noli Coffee & Space' }}</strong>
-                    <span class="text-[11px] text-stone-400">Slawi Kulon, Kec. Slawi, Kabupaten Tegal, Jawa Tengah.</span>
+    @php
+        $waRaw = !empty($setting->phone) ? $setting->phone : '082135675628';
+        $waDigits = preg_replace('/\D/', '', $waRaw);
+        $waFormatted = preg_match('/^0\d{10,12}$/', $waDigits)
+            ? substr($waDigits, 0, 4) . '-' . substr($waDigits, 4, 4) . '-' . substr($waDigits, 8)
+            : $waRaw;
+        $waLink = 'https://wa.me/' . preg_replace('/^0/', '62', $waDigits);
+        $igUrl = 'https://www.instagram.com/cemarasore/';
+        $emailAddress = 'cemarasore@gmail.com';
+    @endphp
+    <footer id="visit" class="bg-[#0A0A0A] text-white">
+        {{-- Top Location Band --}}
+        <div class="bg-[#102F15] cemara-grain border-b border-[#D8CBB7]/15">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-18 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+                <div class="lg:col-span-8 space-y-3">
+                    <span class="text-[10.5px] font-heading font-bold uppercase tracking-[0.26em] text-[#D8CBB7] block">
+                        07 / Lokasi
+                    </span>
+                    <h2 class="font-heading font-black text-3xl sm:text-5xl uppercase tracking-[-0.02em] leading-[1.04]">
+                        Sampai Ketemu <span class="text-[#D8CBB7]">Sore Ini.</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed pt-1">
+                        {{ $setting->address ?? 'Atur alamat lengkap Cemara Sore melalui menu Pengaturan Toko.' }}
+                    </p>
+                    <p class="text-xs font-heading font-semibold uppercase tracking-[0.16em] text-[#D8CBB7]/85 pt-1">
+                        Setiap Hari &bull; 08:00 &mdash; 22:00 WIB
+                    </p>
                 </div>
-                <div class="flex items-center gap-6 text-xs font-bold text-stone-600">
-                    <a href="#hero" class="hover:text-[#0e382c] transition">Beranda</a>
-                    <a href="#signature-spotlight" class="hover:text-[#0e382c] transition">Menu Unggulan</a>
-                    <a href="#tentang-noli" class="hover:text-[#0e382c] transition">Tentang Kami</a>
-                    <a href="#menu-katalog" class="hover:text-[#0e382c] transition">Daftar Menu</a>
-                    <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}" class="text-[#0e382c] font-black hover:underline">Self-Order</a>
+
+                <div class="lg:col-span-4 flex flex-col sm:flex-row lg:justify-end gap-3">
+                    @if($selfOrderEnabled)
+                        <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}"
+                           class="px-7 py-4 rounded-full bg-[#D8CBB7] hover:bg-white text-[#102F15] font-heading font-black text-xs uppercase tracking-[0.18em] text-center transition">
+                            Pesan Sekarang
+                        </a>
+                    @endif
+                    <a href="https://maps.google.com/?q={{ urlencode($setting->address ?? 'Cemara Sore') }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="px-7 py-4 rounded-full {{ $selfOrderEnabled ? 'border border-[#D8CBB7]/35 hover:border-white text-white font-bold' : 'bg-[#D8CBB7] hover:bg-white text-[#102F15] font-black' }} font-heading text-xs uppercase tracking-[0.18em] text-center transition inline-flex items-center justify-center gap-2">
+                        <i class="fas fa-location-dot text-xs"></i>
+                        <span>Buka Google Maps</span>
+                    </a>
                 </div>
             </div>
-            <div class="pt-4 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-400">
-                <p>© {{ date('Y') }} {{ $setting->shop_name ?? 'Noli Coffee & Space' }}. All rights reserved.</p>
-                <p>Designed for seamless in-store & online cafe dining experience.</p>
+        </div>
+
+        {{-- Compact Editorial Footer (Zero Redundancy) --}}
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 sm:py-14 space-y-10">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-10">
+                {{-- Brand Lockup --}}
+                <div class="space-y-3.5 max-w-xs">
+                    <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}"
+                         alt="{{ $setting->shop_name ?? 'Cemara Sore' }}"
+                         class="h-12 w-auto object-contain">
+                    <p class="text-xs text-[#888888] leading-relaxed">
+                        Ruang teduh untuk kopi yang jujur dan obrolan yang tidak perlu terburu-buru.
+                    </p>
+                </div>
+
+                {{-- Single Clean Contact List (WA, IG, Gmail) --}}
+                <div class="space-y-3">
+                    <span class="text-[10px] font-heading font-black uppercase tracking-[0.24em] text-[#D8CBB7] block">Kontak</span>
+                    <div class="flex flex-col gap-2.5 text-xs">
+                        <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center gap-3 text-white/85 hover:text-[#D8CBB7] transition group">
+                            <span class="w-8 h-8 rounded-full bg-white/[0.06] border border-[#D8CBB7]/20 group-hover:bg-[#D8CBB7] group-hover:border-[#D8CBB7] text-[#D8CBB7] group-hover:text-[#102F15] flex items-center justify-center shrink-0 transition">
+                                <i class="fab fa-whatsapp text-sm"></i>
+                            </span>
+                            <span class="tracking-wide">{{ $waFormatted }}</span>
+                        </a>
+                        <a href="{{ $igUrl }}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center gap-3 text-white/85 hover:text-[#D8CBB7] transition group">
+                            <span class="w-8 h-8 rounded-full bg-white/[0.06] border border-[#D8CBB7]/20 group-hover:bg-[#D8CBB7] group-hover:border-[#D8CBB7] text-[#D8CBB7] group-hover:text-[#102F15] flex items-center justify-center shrink-0 transition">
+                                <i class="fab fa-instagram text-sm"></i>
+                            </span>
+                            <span class="tracking-wide">@cemarasore</span>
+                        </a>
+                        <a href="mailto:{{ $emailAddress }}"
+                           class="inline-flex items-center gap-3 text-white/85 hover:text-[#D8CBB7] transition group">
+                            <span class="w-8 h-8 rounded-full bg-white/[0.06] border border-[#D8CBB7]/20 group-hover:bg-[#D8CBB7] group-hover:border-[#D8CBB7] text-[#D8CBB7] group-hover:text-[#102F15] flex items-center justify-center shrink-0 transition">
+                                <i class="fas fa-envelope text-xs"></i>
+                            </span>
+                            <span class="tracking-wide">{{ $emailAddress }}</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Clean Bottom Bar --}}
+            <div class="pt-7 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10.5px] font-heading uppercase tracking-[0.18em] text-[#777777]">
+                <p>&copy; {{ date('Y') }} {{ $setting->shop_name ?? 'Cemara Sore' }}. All Rights Reserved.</p>
+                <div class="flex flex-wrap items-center justify-center gap-5 text-[10.5px] font-bold">
+                    <a href="#manifesto" class="hover:text-white transition">Cerita</a>
+                    <a href="#tasting-salon" class="hover:text-white transition">Andalan</a>
+                    <a href="#menu-book" class="hover:text-white transition">Menu</a>
+                    <a href="{{ route('customer.member') }}" class="hover:text-[#D8CBB7] transition">Cek Poin</a>
+                </div>
             </div>
         </div>
     </footer>
 
     {{-- ========================================================================= --}}
-    {{-- 11. MOBILE STICKY ORDER BUTTON                                            --}}
+    {{-- 11. MOBILE FLOATING ORDER BAR (ONLY WHEN SELF-ORDER IS ENABLED)           --}}
     {{-- ========================================================================= --}}
-    <div class="sm:hidden fixed bottom-4 left-4 right-4 z-40">
-        <div class="bg-[#0e382c]/95 backdrop-blur-md text-white p-3 rounded-2xl shadow-2xl border border-emerald-800/60 flex items-center justify-between gap-3">
-            <div class="min-w-0 pl-1">
-                <span class="text-[10px] text-emerald-300 font-bold uppercase tracking-wider block">
-                    {{ !empty($tableNumber) ? 'Meja ' . $tableNumber : 'Noli Coffee' }}
-                </span>
-                <span class="text-xs font-black text-white truncate block">Pesan Mudah Tanpa Antre</span>
+    @if($selfOrderEnabled)
+        <div class="sm:hidden fixed bottom-4 left-4 right-4 z-40">
+            <div class="bg-[#0A0A0A]/95 backdrop-blur-xl text-white p-2.5 pl-5 rounded-full shadow-2xl border border-[#D8CBB7]/30 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <span class="text-[9px] text-[#D8CBB7] font-heading font-bold uppercase tracking-[0.22em] block">
+                        {{ !empty($tableNumber) ? 'Meja ' . $tableNumber : ($setting->shop_name ?? 'CEMARA SORE') }}
+                    </span>
+                    <span class="text-xs font-heading font-bold text-white truncate block">Pesan Dari Meja</span>
+                </div>
+                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}"
+                   class="px-5 py-2.5 rounded-full bg-[#D8CBB7] hover:bg-white text-[#102F15] font-heading font-black text-[10.5px] uppercase tracking-[0.16em] active:scale-95 transition shrink-0 flex items-center gap-1.5">
+                    <span>Pesan</span>
+                    <i class="fas fa-arrow-right text-[9px]"></i>
+                </a>
             </div>
-            <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}" 
-               class="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#0e382c] font-black text-xs uppercase tracking-wider active:scale-95 transition shadow-sm shrink-0 flex items-center gap-1.5">
-                <span>Pesan</span>
-                <i class="fas fa-arrow-right text-[10px]"></i>
-            </a>
         </div>
-    </div>
+    @endif
 
     {{-- ========================================================================= --}}
-    {{-- 12. QUICK VIEW MODAL                                                      --}}
+    {{-- 12. EDITORIAL QUICK VIEW MODAL (LIVEWIRE)                                 --}}
     {{-- ========================================================================= --}}
     @if($showQuickView && $previewProduct)
         <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
              @keydown.window.escape="$wire.closeQuickView()">
-            
-            {{-- Backdrop (Click outside anywhere to close) --}}
-            <div class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity cursor-pointer"
+
+            {{-- Backdrop --}}
+            <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity cursor-pointer"
                  wire:click="closeQuickView"
                  title="Klik di luar untuk menutup"></div>
 
-            {{-- Modal Content Card --}}
-            <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 relative max-h-[90vh] overflow-y-auto z-10 animate-pop"
+            {{-- Modal Card --}}
+            <div class="bg-[#F6F2EB] w-full max-w-md rounded-t-3xl sm:rounded-2xl p-6 sm:p-7 shadow-2xl border border-[#102F15]/15 relative max-h-[90vh] overflow-y-auto z-10 animate-pop"
                  wire:click.stop
                  onclick="event.stopPropagation()">
-                {{-- Mobile Pull Bar (also tap to close) --}}
-                <div class="w-12 h-1.5 bg-stone-200 hover:bg-stone-300 rounded-full mx-auto mb-4 sm:hidden cursor-pointer"
-                     wire:click="closeQuickView"
-                     title="Tutup"></div>
 
-                {{-- Image --}}
-                <div class="w-full aspect-[4/3] rounded-2xl bg-stone-50 overflow-hidden relative mb-4 border border-stone-100">
+                <div class="w-12 h-1 bg-[#102F15]/20 rounded-full mx-auto mb-5 sm:hidden cursor-pointer"
+                     wire:click="closeQuickView"></div>
+
+                <div class="w-full aspect-[4/3] rounded-xl bg-[#EAE3D7] overflow-hidden relative mb-5 border border-[#102F15]/10">
                     @if(!empty($previewProduct->image))
-                        <img src="{{ asset('storage/' . $previewProduct->image) }}" 
-                             alt="{{ $previewProduct->name }}" 
+                        <img src="{{ asset('storage/' . $previewProduct->image) }}"
+                             alt="{{ $previewProduct->name }}"
                              class="w-full h-full object-cover">
                     @else
-                        <div class="w-full h-full flex items-center justify-center text-slate-300">
+                        <div class="w-full h-full flex items-center justify-center text-[#102F15]/25">
                             <i class="fas fa-mug-hot text-5xl"></i>
                         </div>
                     @endif
-
-                    <div class="absolute top-3 left-3 bg-[#0e382c] text-white text-[10px] font-black px-3 py-1 rounded-full shadow-xs border border-emerald-400/30 uppercase tracking-wider flex items-center gap-1.5 badge-shine">
-                        <i class="fas fa-award text-emerald-300 text-[9px]"></i>
-                        <span>{{ $previewProduct->category?->name }}</span>
+                    <div class="absolute top-3 left-3 bg-[#102F15] text-[#D8CBB7] text-[9.5px] font-heading font-bold px-3.5 py-1 rounded-full uppercase tracking-[0.18em]">
+                        {{ $previewProduct->category?->name ?? 'Menu' }}
                     </div>
                 </div>
 
-                {{-- Details --}}
-                <div class="space-y-3.5">
-                    <div>
-                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 block">
-                            {{ $previewProduct->category?->name }}
-                        </span>
-                        <h3 class="text-xl font-black text-slate-900 font-heading mt-0.5">
-                            {{ $previewProduct->name }}
-                        </h3>
-                        <span class="text-lg font-black text-[#0e382c] font-heading block mt-1">
+                <div class="space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 class="font-heading font-black text-xl text-[#102F15] uppercase tracking-tight">
+                                {{ $previewProduct->name }}
+                            </h3>
+                            <span class="text-[10px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777] block mt-0.5">
+                                {{ $previewProduct->category?->name }}
+                            </span>
+                        </div>
+                        <span class="font-heading font-black text-lg text-[#102F15] shrink-0">
                             Rp {{ number_format($previewProduct->price, 0, ',', '.') }}
                         </span>
                     </div>
 
-                    {{-- Description --}}
-                    <div class="pt-3 border-t border-stone-100">
-                        <label class="text-[10px] font-black uppercase tracking-wider text-stone-400 block mb-1">
-                            Deskripsi Menu
-                        </label>
-                        <p class="text-xs text-stone-600 leading-relaxed">
-                            {{ !empty($previewProduct->description) ? $previewProduct->description : ($previewProduct->category?->description ?? 'Racikan pilihan istimewa barista Noli Coffee.') }}
+                    <div class="pt-3 border-t border-[#102F15]/12">
+                        <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.22em] text-[#777777] block mb-1.5">
+                            Tentang Menu Ini
+                        </span>
+                        <p class="text-xs text-[#777777] leading-relaxed">
+                            {{ !empty($previewProduct->description) ? $previewProduct->description : ($previewProduct->category?->description ?? 'Menu segar buatan tim bar Cemara Sore.') }}
                         </p>
                     </div>
 
-                    {{-- Action Button --}}
-                    <div class="pt-4 mt-4 border-t border-stone-100 flex items-center gap-3">
-                        <button type="button" 
-                                wire:click="closeQuickView" 
-                                class="w-1/3 py-3 rounded-2xl border border-stone-200/90 text-stone-600 hover:bg-stone-50 font-bold text-xs transition">
+                    <div class="pt-4 border-t border-[#102F15]/12 flex items-center gap-3">
+                        <button type="button"
+                                wire:click="closeQuickView"
+                                class="{{ $selfOrderEnabled ? 'w-1/3' : 'w-full' }} py-3.5 rounded-full border border-[#102F15]/25 text-[#102F15] hover:bg-white font-heading font-bold text-[11px] uppercase tracking-[0.16em] transition">
                             Tutup
                         </button>
-
-                        <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $previewProduct->id])) }}" 
-                           class="w-2/3 py-3 rounded-2xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-95 text-white font-extrabold text-xs shadow-md transition flex items-center justify-center gap-2">
-                            <span>Pesan Menu Ini</span>
-                            <i class="fas fa-arrow-right text-[10px] text-emerald-300"></i>
-                        </a>
+                        @if($selfOrderEnabled)
+                            <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $previewProduct->id])) }}"
+                               class="w-2/3 py-3.5 rounded-full bg-[#102F15] hover:bg-[#1B4622] active:scale-95 text-white font-heading font-black text-[11px] uppercase tracking-[0.18em] transition flex items-center justify-center gap-2">
+                                <span>Pesan Menu Ini</span>
+                                <i class="fas fa-arrow-right text-[9px] text-[#D8CBB7]"></i>
+                            </a>
+                        @endif
                     </div>
                 </div>
-
             </div>
         </div>
     @endif
 
 </div>
-
-

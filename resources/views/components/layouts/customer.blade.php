@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>{{ $title ?? (\App\Models\Setting::first()?->shop_name ?? 'Self Order - POS Cafe') }}</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <title>{{ $title ?? (\App\Models\Setting::first()?->shop_name ?? 'Cemara Sore - Coffee & Space') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/brand/cemara-sore-icon.png') }}">
 
     {{-- Tailwind CSS CDN & Config --}}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -14,56 +14,68 @@
             theme: {
                 extend: {
                     colors: {
+                        cemara: {
+                            pine: '#102F15',
+                            'pine-light': '#1B4622',
+                            'pine-dark': '#091E0C',
+                            sand: '#D8CBB7',
+                            'sand-soft': '#F4EFE7',
+                            'sand-paper': '#F8F6F2',
+                            gray: '#777777',
+                            ink: '#111111',
+                        },
                         fore: {
-                            50: '#f0fdf4',
-                            100: '#dcfce7',
-                            200: '#bbf7d0',
-                            300: '#86efac',
-                            400: '#4ade80',
-                            500: '#22c55e',
-                            600: '#16a34a',
-                            700: '#15803d',
-                            800: '#166534',
-                            900: '#0e382c', // Fore Signature Forest Green
-                            950: '#07241c',
+                            50: '#f2f7f3',
+                            100: '#dfece2',
+                            200: '#bfd8c4',
+                            300: '#92bc9b',
+                            400: '#60996d',
+                            500: '#3c7a4b',
+                            600: '#2a6037',
+                            700: '#214c2c',
+                            800: '#193c22',
+                            900: '#102F15',
+                            950: '#091E0C',
                         },
                         forest: {
-                            DEFAULT: '#0e382c',
-                            light: '#134e3f',
-                            dark: '#08231c',
+                            DEFAULT: '#102F15',
+                            light: '#1B4622',
+                            dark: '#091E0C',
                         },
                         voca: {
-                            cream: '#FAF9F5',
-                            card: '#F5F3EC',
-                            border: '#E8E5DD',
-                            dark: '#1C1917',
-                            muted: '#78716C',
-                            bronze: '#8C6D46',
-                            clay: '#4A3E3D',
+                            cream: '#F8F6F2',
+                            card: '#F4EFE7',
+                            border: '#E5DDD0',
+                            dark: '#102F15',
+                            muted: '#777777',
+                            bronze: '#D8CBB7',
+                            clay: '#5A5248',
                         }
                     },
                     fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-                        heading: ['Plus Jakarta Sans', 'sans-serif'],
-                        serif: ['"Playfair Display"', 'Cormorant Garamond', 'serif'],
-                        editorial: ['"Instrument Serif"', '"Playfair Display"', 'serif'],
+                        sans: ['"Aileron"', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
+                        heading: ['"Aileron"', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
+                        body: ['"Helvetica Neue"', 'Helvetica', 'Inter', 'Arial', 'sans-serif'],
+                        serif: ['"Aileron"', '"Helvetica Neue"', 'sans-serif'],
+                        editorial: ['"Aileron"', '"Helvetica Neue"', 'sans-serif'],
                     },
                     boxShadow: {
-                        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
-                        'card': '0 10px 30px -5px rgba(0, 0, 0, 0.06)',
-                        'elevated': '0 20px 40px -15px rgba(0, 0, 0, 0.12)',
-                        'glow': '0 0 25px rgba(224, 138, 60, 0.35)',
+                        'soft': '0 4px 20px -2px rgba(16, 47, 21, 0.06)',
+                        'card': '0 10px 30px -5px rgba(16, 47, 21, 0.08)',
+                        'elevated': '0 24px 48px -16px rgba(16, 47, 21, 0.16)',
+                        'glow': '0 0 28px rgba(216, 203, 183, 0.35)',
                     }
                 }
             }
         }
     </script>
 
-    {{-- FontAwesome & Google Fonts (Plus Jakarta Sans, Instrument Serif, Playfair Display & Cormorant Garamond) --}}
+    {{-- FontAwesome & Brand Fonts (Aileron Primary + Helvetica Now/Inter Fallback) --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/aileron" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Instrument+Serif:ital@0;1&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
@@ -75,6 +87,42 @@
         .pt-safe { padding-top: env(safe-area-inset-top, 0.5rem); }
         .pb-safe { padding-bottom: env(safe-area-inset-bottom, 1rem); }
         
+        /* Cemara Sore Organic Paper Grain Texture */
+        .cemara-grain {
+            position: relative;
+        }
+        .cemara-grain::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.065;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-size: 180px 180px;
+        }
+
+        /* Luxury Continuous Marquee Strip */
+        @keyframes cemaraMarquee {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+        }
+        .cemara-marquee-track {
+            display: flex;
+            width: max-content;
+            animation: cemaraMarquee 32s linear infinite;
+        }
+        .cemara-marquee-track:hover {
+            animation-play-state: paused;
+        }
+
+        /* Dotted Editorial Menu Leader */
+        .menu-leader {
+            flex: 1 1 auto;
+            border-bottom: 1px dotted rgba(16, 47, 21, 0.22);
+            margin: 0 0.75rem 0.35rem 0.75rem;
+            min-width: 1.5rem;
+        }
+
         /* Smooth Custom Scrollbar */
         ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -321,7 +369,7 @@
     @livewireStyles
 </head>
 
-<body class="bg-[#f8faf9] text-slate-800 antialiased min-h-full selection:bg-[#0e382c] selection:text-white flex flex-col justify-start">
+<body class="bg-[#F8F6F2] text-[#102F15] antialiased min-h-full selection:bg-[#102F15] selection:text-[#D8CBB7] flex flex-col justify-start">
     
     <div class="w-full min-h-screen flex flex-col justify-between">
         {{ $slot }}

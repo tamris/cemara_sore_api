@@ -11,7 +11,7 @@
             {{-- MEMBER FOUND: ELEGANT EDITORIAL HEADER --}}
             <div class="w-full mb-5 sm:mb-7">
                 <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#0e382c] block mb-1">
-                    Membership Noli Space
+                    Membership Cemara Sore
                 </span>
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-heading">
                     Kartu Member <span class="font-editorial italic font-normal text-[#0e382c]">Digital.</span>
@@ -35,7 +35,7 @@
                             <div>
                                 <span class="text-[10px] tracking-widest text-emerald-300 font-extrabold uppercase block">DIGITAL MEMBER</span>
                                 <h3 class="text-base sm:text-lg font-black tracking-tight text-white font-heading mt-0.5">
-                                    {{ $setting->shop_name ?? 'Noli Coffe & Space' }}
+                                    {{ $setting->shop_name ?? 'Cemara Sore' }}
                                 </h3>
                             </div>
                             {{-- Golden SIM Chip --}}
@@ -90,11 +90,13 @@
 
                     {{-- Actions --}}
                     <div class="space-y-2">
-                        <a href="{{ route('customer.order') }}" 
-                           class="w-full py-3.5 px-4 rounded-2xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-[0.99] text-white font-black text-xs transition flex items-center justify-center gap-2 shadow-md shadow-[#0e382c]/15">
-                            <i class="fas fa-bag-shopping text-emerald-400"></i>
-                            <span>Pesan Sekarang Dari Meja</span>
-                        </a>
+                        @if(config('app.self_order_enabled'))
+                            <a href="{{ route('customer.order') }}" 
+                               class="w-full py-3.5 px-4 rounded-2xl bg-[#0e382c] hover:bg-[#134e3f] active:scale-[0.99] text-white font-black text-xs transition flex items-center justify-center gap-2 shadow-md shadow-[#0e382c]/15">
+                                <i class="fas fa-bag-shopping text-emerald-400"></i>
+                                <span>Pesan Sekarang Dari Meja</span>
+                            </a>
+                        @endif
                         <div class="text-center pt-1">
                             <a href="{{ route('customer.landing') }}" 
                                class="text-xs font-bold text-stone-500 hover:text-slate-800 transition">
@@ -303,7 +305,7 @@
 
     {{-- Clean Subtle Footer (shrink-0 at bottom) --}}
     <footer class="w-full text-center text-xs text-stone-400 font-medium pt-6 pb-2 relative z-10 shrink-0">
-        &copy; {{ date('Y') }} {{ $setting->shop_name ?? 'Noli Coffe & Space' }}. Crafted with care.
+        &copy; {{ date('Y') }} {{ $setting->shop_name ?? 'Cemara Sore' }}. Crafted with care.
     </footer>
 
 </div>

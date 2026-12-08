@@ -1,4 +1,4 @@
-<div class="min-h-screen bg-slate-50 dark:bg-slate-950 pb-20 md:pb-0 transition-colors duration-300" @if(auth()->user()->role !== 'admin') wire:poll.4s="checkNewOnlineOrders" @endif>
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 pb-20 md:pb-0 transition-colors duration-300" @if(config('app.self_order_enabled') && auth()->user()->role !== 'admin') wire:poll.4s="checkNewOnlineOrders" @endif>
     @include('livewire.includes.sidebar')
 
     <div class="main-content-layout flex flex-col min-h-screen">
@@ -10,7 +10,7 @@
         <main class="p-3 sm:p-4 lg:p-5 space-y-3 flex-1 flex flex-col min-h-0">
             
             {{-- LIVE REAL-TIME SELF-ORDER NOTIFICATION BANNER (Kasir Only) --}}
-            @if(auth()->user()->role !== 'admin' && $newOnlineOrderAlert)
+            @if(config('app.self_order_enabled') && auth()->user()->role !== 'admin' && $newOnlineOrderAlert)
                 <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-3 sm:p-4 rounded-2xl shadow-xl border border-emerald-400/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-bounce shrink-0">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center text-xl shrink-0 shadow-inner">
