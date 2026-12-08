@@ -101,18 +101,22 @@
             background-size: 180px 180px;
         }
 
-        /* Luxury Continuous Marquee Strip */
+        /* Luxury Continuous Marquee Strip (Mathematically Seamless Loop) */
         @keyframes cemaraMarquee {
-            0% { transform: translateX(0%); }
-            100% { transform: translateX(-50%); }
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-50%, 0, 0); }
         }
         .cemara-marquee-track {
             display: flex;
+            flex-wrap: nowrap;
             width: max-content;
-            animation: cemaraMarquee 32s linear infinite;
+            will-change: transform;
+            animation: cemaraMarquee 54s linear infinite;
         }
-        .cemara-marquee-track:hover {
-            animation-play-state: paused;
+        @media (hover: hover) {
+            .cemara-marquee-track:hover {
+                animation-play-state: paused;
+            }
         }
 
         /* Dotted Editorial Menu Leader */
@@ -121,6 +125,10 @@
             border-bottom: 1px dotted rgba(16, 47, 21, 0.22);
             margin: 0 0.75rem 0.35rem 0.75rem;
             min-width: 1.5rem;
+            transition: border-color 0.3s ease;
+        }
+        .group:hover .menu-leader {
+            border-bottom-color: rgba(16, 47, 21, 0.5);
         }
 
         /* Smooth Custom Scrollbar */
@@ -451,6 +459,7 @@
                 Livewire.hook('commit', ({ succeed }) => {
                     succeed(() => {
                         requestAnimationFrame(checkAndReveal);
+                        setTimeout(checkAndReveal, 80);
                     });
                 });
             }

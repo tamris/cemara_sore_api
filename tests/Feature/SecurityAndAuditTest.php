@@ -236,4 +236,47 @@ class SecurityAndAuditTest extends TestCase
             ->assertSee('Sapa via WhatsApp')
             ->assertSee('cemarasore@gmail.com');
     }
+
+    public function test_buku_menu_progressive_disclosure_limits_and_expands_cleanly(): void
+    {
+        $coffeeCat = \App\Models\Category::create(['name' => 'Espresso & Coffee']);
+        $nonCoffeeCat = \App\Models\Category::create(['name' => 'Non-Coffee & Tea']);
+
+        for ($i = 1; $i <= 10; $i++) {
+            \App\Models\Product::create([
+                'category_id' => $i <= 6 ? $coffeeCat->id : $nonCoffeeCat->id,
+                'name' => "Menu Test {$i}",
+                'sku' => "SKU{$i}",
+                'price' => 20000 + ($i * 1000),
+                'is_active' => true,
+            ]);
+        }
+
+        $nasiGoreng = new \App\Models\Product(['name' => 'Nasi Goreng Cemara']);
+        $americano = new \App\Models\Product(['name' => 'Americano']);
+        $this->assertSame('NG', $nasiGoreng->initials);
+        $this->assertSame('AM', $americano->initials);
+
+        \Livewire\Livewire::test(\App\Livewire\Customer\CafeLanding::class)
+            ->assertViewHas('visibleProducts', fn ($items) => $items->count() === 8)
+            ->assertViewHas('totalActiveProducts', 10)
+            ->assertViewHas('remainingMenuCount', 2)
+            ->assertViewHas('canToggleMenu', true)
+            ->assertSee('Tampilkan 2 Menu Lainnya')
+            ->call('expandMenu')
+            ->assertViewHas('visibleProducts', fn ($items) => $items->count() === 10)
+            ->assertViewHas('remainingMenuCount', 0)
+            ->assertSee('Ringkas Daftar Menu')
+            ->call('collapseMenu')
+            ->assertDispatched('menu-collapsed')
+            ->assertViewHas('visibleProducts', fn ($items) => $items->count() === 8)
+            ->assertSee('Tampilkan 2 Menu Lainnya')
+            ->call('expandMenu')
+            ->assertViewHas('visibleProducts', fn ($items) => $items->count() === 10)
+            ->call('selectCategory', $coffeeCat->id)
+            ->assertSet('showAllMenu', false)
+            ->assertViewHas('visibleProducts', fn ($items) => $items->count() === 6)
+            ->assertViewHas('totalActiveProducts', 10)
+            ->assertViewHas('canToggleMenu', false);
+    }
 }

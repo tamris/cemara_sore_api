@@ -1,6 +1,6 @@
 <div x-data="{ scrolled: false }"
      @scroll.window="scrolled = (window.scrollY > 40)"
-     class="min-h-screen bg-[#F6F2EB] text-[#102F15] font-body selection:bg-[#102F15] selection:text-[#D8CBB7] {{ $selfOrderEnabled ? 'pb-24 sm:pb-0' : '' }} overflow-x-hidden">
+     class="min-h-screen bg-[#F6F2EB] text-[#102F15] font-body selection:bg-[#102F15] selection:text-[#D8CBB7] {{ $selfOrderEnabled ? 'pb-24 sm:pb-0' : '' }} overflow-x-clip">
 
     {{-- ========================================================================= --}}
     {{-- 1. DINE-IN TABLE BAR (ONLY SHOWN WHEN CUSTOMER SCANS TABLE QR)            --}}
@@ -62,25 +62,28 @@
 
             {{-- Right Concierge Actions --}}
             <div class="flex items-center justify-end gap-3 sm:gap-5">
-                <a href="{{ route('customer.member') }}"
-                   class="hidden sm:inline-flex items-center gap-1.5 text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
-                    <span>Member</span>
-                </a>
-                <a href="#visit"
-                   class="hidden md:inline-flex text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
-                    Lokasi
-                </a>
                 @if($selfOrderEnabled)
+                    <a href="{{ route('customer.member') }}"
+                       class="hidden sm:inline-flex items-center gap-1.5 text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
+                        <span>Member</span>
+                    </a>
+                    <a href="#visit"
+                       class="hidden md:inline-flex text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
+                        Lokasi
+                    </a>
                     <a href="{{ route('customer.order', array_filter(['table' => $tableNumber])) }}"
                        class="px-5 py-2.5 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-[10.5px] uppercase tracking-[0.18em] transition flex items-center gap-2">
                         <span>Order</span>
                         <i class="fas fa-arrow-right text-[9px]"></i>
                     </a>
                 @else
-                    <a href="#menu-book"
-                       class="px-5 py-2.5 rounded-full bg-[#D8CBB7] hover:bg-white active:scale-95 text-[#102F15] font-heading font-black text-[10.5px] uppercase tracking-[0.18em] transition flex items-center gap-2">
-                        <span>Menu</span>
-                        <i class="fas fa-arrow-down text-[9px]"></i>
+                    <a href="#visit"
+                       class="hidden md:inline-flex text-[10.5px] font-heading font-bold uppercase tracking-[0.2em] text-white/80 hover:text-[#D8CBB7] transition">
+                        Lokasi
+                    </a>
+                    <a href="{{ route('customer.member') }}"
+                       class="px-5 py-2 rounded-full border border-[#D8CBB7]/45 hover:bg-[#D8CBB7] hover:text-[#102F15] active:scale-95 text-white font-heading font-bold text-[10.5px] uppercase tracking-[0.18em] transition flex items-center gap-2">
+                        <span>Member</span>
                     </a>
                 @endif
             </div>
@@ -203,22 +206,26 @@
     {{-- ========================================================================= --}}
     {{-- 4. INFINITE EDITORIAL MARQUEE STRIP (#D8CBB7 TEXTURED SAND)               --}}
     {{-- ========================================================================= --}}
-    <div class="bg-[#D8CBB7] text-[#102F15] cemara-grain border-y border-[#102F15]/15 py-4 overflow-hidden">
-        <div class="cemara-marquee-track items-center gap-10 font-heading font-black text-[11px] sm:text-xs uppercase tracking-[0.28em]">
-            @for($m = 0; $m < 2; $m++)
-                <div class="flex items-center gap-10 pr-10 shrink-0">
-                    <span>CEMARA SORE</span>
-                    <span class="opacity-40">&diams;</span>
-                    <span>ESPRESSO BAR</span>
-                    <span class="opacity-40">&diams;</span>
-                    <span>SEDUH SEGAR</span>
-                    <span class="opacity-40">&diams;</span>
-                    <span>RUANG TEDUH</span>
-                    <span class="opacity-40">&diams;</span>
-                    <span>KOPI &amp; OBROLAN</span>
-                    <span class="opacity-40">&diams;</span>
-                    <span>{{ $selfOrderEnabled ? 'PESAN DARI MEJA' : 'BUKA SETIAP HARI' }}</span>
-                    <span class="opacity-40">&diams;</span>
+    <div class="w-full bg-[#D8CBB7] text-[#102F15] cemara-grain border-y border-[#102F15]/15 py-4 overflow-hidden select-none">
+        <div class="cemara-marquee-track items-center font-heading font-black text-[11px] sm:text-xs uppercase tracking-[0.28em]">
+            @for($half = 0; $half < 2; $half++)
+                <div class="flex items-center shrink-0" @if($half === 1) aria-hidden="true" @endif>
+                    @for($repeat = 0; $repeat < 3; $repeat++)
+                        <div class="flex items-center gap-10 pr-10 shrink-0 whitespace-nowrap">
+                            <span>CEMARA SORE</span>
+                            <span class="opacity-40">&diams;</span>
+                            <span>ESPRESSO BAR</span>
+                            <span class="opacity-40">&diams;</span>
+                            <span>SEDUH SEGAR</span>
+                            <span class="opacity-40">&diams;</span>
+                            <span>RUANG TEDUH</span>
+                            <span class="opacity-40">&diams;</span>
+                            <span>KOPI &amp; OBROLAN</span>
+                            <span class="opacity-40">&diams;</span>
+                            <span>{{ $selfOrderEnabled ? 'PESAN DARI MEJA' : 'BUKA SETIAP HARI' }}</span>
+                            <span class="opacity-40">&diams;</span>
+                        </div>
+                    @endfor
                 </div>
             @endfor
         </div>
@@ -227,7 +234,7 @@
     {{-- ========================================================================= --}}
     {{-- 5. BRAND MANIFESTO & ASYMMETRIC ARCHITECTURAL GALLERY (#F6F2EB)           --}}
     {{-- ========================================================================= --}}
-    <section id="manifesto" class="py-20 sm:py-28 lg:py-32 bg-[#F6F2EB]">
+    <section id="manifesto" class="scroll-mt-16 sm:scroll-mt-20 py-20 sm:py-28 lg:py-32 bg-[#F6F2EB]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-16 sm:space-y-24">
 
             {{-- Manifesto Editorial Statement --}}
@@ -314,7 +321,7 @@
             $leadSig = $signatures->first();
             $otherSigs = $signatures->slice(1, 3);
         @endphp
-        <section id="tasting-salon" class="py-20 sm:py-28 lg:py-32 bg-[#102F15] text-white cemara-grain relative overflow-hidden">
+        <section id="tasting-salon" class="scroll-mt-16 sm:scroll-mt-20 py-20 sm:py-28 lg:py-32 bg-[#102F15] text-white cemara-grain relative overflow-hidden">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-14 sm:space-y-20 relative z-10">
 
                 {{-- Section Header --}}
@@ -335,15 +342,18 @@
                 {{-- Lead Signature #01 (Full-Width Asymmetric Spotlight) --}}
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center reveal-on-scroll">
                     <div class="lg:col-span-7">
-                        <div class="aspect-[16/10] rounded-2xl overflow-hidden bg-[#091E0C] border border-[#D8CBB7]/20 relative group cursor-pointer"
+                        <div class="aspect-[4/3] sm:aspect-[16/11] rounded-2xl overflow-hidden {{ !empty($leadSig->image) ? 'bg-[#F8F8F8]' : 'bg-[#091E0C]' }} border border-[#D8CBB7]/20 relative group cursor-pointer"
                              wire:click="openQuickView({{ $leadSig->id }})">
                             @if(!empty($leadSig->image))
                                 <img src="{{ asset('storage/' . $leadSig->image) }}"
                                      alt="{{ $leadSig->name }}"
-                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000">
+                                     class="w-full h-full object-contain p-2 sm:p-4 group-hover:scale-105 transition-transform duration-1000">
                             @else
-                                <div class="w-full h-full flex items-center justify-center bg-[#091E0C]">
-                                    <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}" alt="Cemara Sore" class="h-14 opacity-30">
+                                <div class="w-full h-full flex flex-col items-center justify-center bg-[#091E0C] relative select-none">
+                                    <div class="absolute inset-4 rounded-xl border border-[#D8CBB7]/15 pointer-events-none"></div>
+                                    <span class="font-heading font-black text-6xl sm:text-7xl tracking-[0.12em] text-[#D8CBB7]/80">
+                                        {{ $leadSig->initials }}
+                                    </span>
                                 </div>
                             @endif
                             <div class="absolute top-4 left-4 px-3.5 py-1.5 rounded-full bg-[#091E0C]/85 backdrop-blur-md border border-[#D8CBB7]/35 text-[#D8CBB7] text-[10px] font-heading font-bold uppercase tracking-[0.2em]">
@@ -394,7 +404,7 @@
 
                 {{-- Remaining Signatures (#02 - #04) in Luxury Portrait Gallery --}}
                 @if($otherSigs->isNotEmpty())
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 pt-6 border-t border-[#D8CBB7]/15">
+                    <div class="grid grid-cols-1 {{ $otherSigs->count() === 1 ? 'md:grid-cols-1 max-w-md' : ($otherSigs->count() === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3') }} gap-6 sm:gap-8 pt-6 border-t border-[#D8CBB7]/15">
                         @foreach($otherSigs as $sig)
                             @php $num = str_pad($loop->iteration + 1, 2, '0', STR_PAD_LEFT); @endphp
                             <div wire:key="sig-salon-{{ $sig->id }}"
@@ -405,15 +415,18 @@
                                         <span>{{ $sig->badge_label ?? 'Favorit' }}</span>
                                     </div>
 
-                                    <div class="aspect-[4/5] rounded-2xl overflow-hidden bg-[#091E0C] border border-[#D8CBB7]/20 relative cursor-pointer"
+                                    <div class="aspect-[3/4] rounded-2xl overflow-hidden {{ !empty($sig->image) ? 'bg-[#F8F8F8]' : 'bg-[#091E0C]' }} border border-[#D8CBB7]/20 relative cursor-pointer"
                                          wire:click="openQuickView({{ $sig->id }})">
                                         @if(!empty($sig->image))
                                             <img src="{{ asset('storage/' . $sig->image) }}"
                                                  alt="{{ $sig->name }}"
-                                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000">
+                                                 class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-1000">
                                         @else
-                                            <div class="w-full h-full flex items-center justify-center text-[#D8CBB7]/25">
-                                                <i class="fas fa-mug-hot text-4xl"></i>
+                                            <div class="w-full h-full flex items-center justify-center bg-[#091E0C] relative select-none">
+                                                <div class="absolute inset-3 rounded-xl border border-[#D8CBB7]/15 pointer-events-none"></div>
+                                                <span class="font-heading font-black text-5xl tracking-[0.12em] text-[#D8CBB7]/80 group-hover:scale-105 transition-transform duration-700">
+                                                    {{ $sig->initials }}
+                                                </span>
                                             </div>
                                         @endif
 
@@ -464,7 +477,9 @@
     {{-- ========================================================================= --}}
     {{-- 7. THE MENU BOOK — SWISS FINE-DINING INTERACTIVE LEDGER (#FFFFFF)         --}}
     {{-- ========================================================================= --}}
-    <main id="menu-book" class="py-20 sm:py-28 lg:py-32 bg-white border-b border-[#102F15]/10">
+    <main id="menu-book"
+          x-on:menu-collapsed.window="document.getElementById('menu-book')?.scrollIntoView({ behavior: 'smooth', block: 'start' })"
+          class="scroll-mt-16 sm:scroll-mt-20 py-20 sm:py-28 lg:py-32 bg-white border-b border-[#102F15]/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-10">
 
             {{-- Editorial Menu Header + Minimalist Underline Search --}}
@@ -500,7 +515,7 @@
                             wire:click="selectCategory('all')"
                             class="py-4 text-[11px] font-heading font-black uppercase tracking-[0.18em] whitespace-nowrap border-b-2 transition-all flex items-center gap-2 {{ $selectedCategory === 'all' ? 'border-[#102F15] text-[#102F15]' : 'border-transparent text-[#777777] hover:text-[#102F15]' }}">
                         <span>Semua</span>
-                        <span class="text-[10px] font-normal opacity-60">({{ $products->count() }})</span>
+                        <span class="text-[10px] font-normal opacity-60">({{ $totalActiveProducts }})</span>
                     </button>
 
                     @foreach($categories as $cat)
@@ -515,73 +530,123 @@
             </div>
 
             {{-- Fine-Dining 2-Column Menu Ledger --}}
-            @if($products->isEmpty())
-                <div class="py-16 text-center bg-[#F6F2EB] rounded-2xl border border-[#102F15]/10">
+            <div wire:loading.class="opacity-45" wire:target="selectCategory,search" class="transition-opacity duration-200">
+            @if($visibleProducts->isEmpty())
+                <div wire:key="ledger-empty-{{ $selectedCategory }}-{{ md5(strtolower(trim($search))) }}"
+                     class="reveal-on-scroll py-16 text-center bg-[#F6F2EB] rounded-2xl border border-[#102F15]/10">
                     <i class="fas fa-mug-hot text-3xl text-[#102F15]/30 mb-3 block"></i>
                     <h3 class="font-heading font-black text-sm uppercase tracking-[0.18em] text-[#102F15]">Menu Tidak Ditemukan</h3>
                     <p class="text-xs text-[#777777] mt-1">Coba kata kunci atau kategori lainnya.</p>
                 </div>
             @else
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-2">
-                    @foreach($products as $product)
-                        <div wire:key="ledger-prod-{{ $product->id }}"
-                             class="group py-5 border-b border-[#102F15]/10 flex items-center gap-4 sm:gap-5 hover:bg-[#F6F2EB]/65 -mx-3 px-3 rounded-xl transition-colors duration-300">
-
-                            {{-- Crisp Square Photo Frame --}}
-                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[#EFE9DF] overflow-hidden shrink-0 border border-[#102F15]/8 cursor-pointer relative"
+                    @foreach($visibleProducts as $product)
+                        @php
+                            $staggerIdx = $loop->index >= $initialMenuLimit
+                                ? ($loop->index - $initialMenuLimit)
+                                : $loop->index;
+                            $staggerDelay = min($staggerIdx * 55, 330);
+                        @endphp
+                        <div wire:key="ledger-prod-{{ $selectedCategory }}-{{ md5(strtolower(trim($search))) }}-{{ $product->id }}"
+                             class="reveal-on-scroll"
+                             style="transition-delay: {{ $staggerDelay }}ms;">
+                            <div class="group py-5 border-b border-[#102F15]/10 flex items-center gap-4 sm:gap-5 hover:bg-[#F6F2EB]/80 hover:-translate-y-0.5 -mx-3 px-3 rounded-xl transition-all duration-300 ease-out cursor-pointer"
                                  wire:click="openQuickView({{ $product->id }})">
-                                @if(!empty($product->image))
-                                    <img src="{{ asset('storage/' . $product->image) }}"
-                                         alt="{{ $product->name }}"
-                                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                                @else
-                                    <div class="w-full h-full flex items-center justify-center text-[#102F15]/25">
-                                        <i class="fas fa-mug-hot text-2xl"></i>
-                                    </div>
-                                @endif
-                            </div>
 
-                            {{-- Editorial Menu Entry --}}
-                            <div class="flex-1 min-w-0">
-                                <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777] block">
-                                    {{ $product->category?->name }}
-                                </span>
-
-                                <div class="flex items-baseline gap-1 mt-0.5">
-                                    <h3 class="font-heading font-extrabold text-sm sm:text-base text-[#102F15] truncate cursor-pointer group-hover:underline"
-                                        wire:click="openQuickView({{ $product->id }})"
-                                        title="{{ $product->name }}">
-                                        {{ $product->name }}
-                                    </h3>
-                                    <span class="menu-leader hidden sm:block"></span>
-                                    <span class="font-heading font-black text-sm sm:text-base text-[#102F15] shrink-0 ml-auto sm:ml-0">
-                                        Rp {{ number_format($product->price, 0, ',', '.') }}
-                                    </span>
+                                {{-- Crisp Square Photo Frame --}}
+                                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl {{ !empty($product->image) ? 'bg-[#F8F8F8]' : 'bg-[#EFE9DF]' }} overflow-hidden shrink-0 border border-[#102F15]/8 group-hover:border-[#102F15]/25 group-hover:shadow-sm transition-all duration-300 relative">
+                                    @if(!empty($product->image))
+                                        <img src="{{ asset('storage/' . $product->image) }}"
+                                             alt="{{ $product->name }}"
+                                             class="w-full h-full object-contain p-1 group-hover:scale-110 transition-transform duration-500 ease-out">
+                                    @else
+                                        <div class="w-full h-full flex items-center justify-center bg-[#EFE9DF] relative select-none">
+                                            <div class="absolute inset-1.5 rounded-lg border border-[#102F15]/10 pointer-events-none"></div>
+                                            <span class="font-heading font-black text-xl sm:text-2xl tracking-[0.08em] text-[#102F15]/80 group-hover:scale-105 group-hover:text-[#102F15] transition-all duration-500">
+                                                {{ $product->initials }}
+                                            </span>
+                                        </div>
+                                    @endif
                                 </div>
 
-                                <p class="text-xs text-[#777777] line-clamp-2 mt-1 leading-relaxed">
-                                    {{ !empty($product->description) ? $product->description : ($product->category?->description ?? 'Menu segar buatan tim bar Cemara Sore.') }}
-                                </p>
-                            </div>
+                                {{-- Editorial Menu Entry --}}
+                                <div class="flex-1 min-w-0">
+                                    <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.2em] text-[#777777] block">
+                                        {{ $product->category?->name }}
+                                    </span>
 
-                            {{-- Minimalist Circular Action Button --}}
-                            @if($selfOrderEnabled)
-                                <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $product->id])) }}"
-                                   title="Pesan {{ $product->name }}"
-                                   class="w-10 h-10 rounded-full border border-[#102F15]/25 group-hover:border-[#102F15] bg-white group-hover:bg-[#102F15] text-[#102F15] group-hover:text-[#D8CBB7] active:scale-95 flex items-center justify-center shrink-0 transition-all duration-300">
-                                    <i class="fas fa-plus text-xs"></i>
-                                </a>
-                            @else
-                                <button type="button"
-                                        wire:click="openQuickView({{ $product->id }})"
-                                        title="Detail {{ $product->name }}"
-                                        class="w-9 h-9 rounded-full border border-[#102F15]/20 group-hover:border-[#102F15] bg-white group-hover:bg-[#102F15] text-[#102F15] group-hover:text-[#D8CBB7] active:scale-95 flex items-center justify-center shrink-0 transition-all duration-300">
-                                    <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
-                                </button>
-                            @endif
+                                    <div class="flex items-baseline gap-1 mt-0.5">
+                                        <h3 class="font-heading font-extrabold text-sm sm:text-base text-[#102F15] truncate group-hover:translate-x-0.5 transition-transform duration-300"
+                                            title="{{ $product->name }}">
+                                            {{ $product->name }}
+                                        </h3>
+                                        <span class="menu-leader hidden sm:block"></span>
+                                        <span class="font-heading font-black text-sm sm:text-base text-[#102F15] shrink-0 ml-auto sm:ml-0">
+                                            Rp {{ number_format($product->price, 0, ',', '.') }}
+                                        </span>
+                                    </div>
+
+                                    <p class="text-xs text-[#777777] line-clamp-2 mt-1 leading-relaxed">
+                                        {{ !empty($product->description) ? $product->description : ($product->category?->description ?? 'Menu segar buatan tim bar Cemara Sore.') }}
+                                    </p>
+                                </div>
+
+                                {{-- Minimalist Circular Action Button --}}
+                                @if($selfOrderEnabled)
+                                    <a href="{{ route('customer.order', array_filter(['table' => $tableNumber, 'select' => $product->id])) }}"
+                                       wire:click.stop
+                                       title="Pesan {{ $product->name }}"
+                                       class="w-10 h-10 rounded-full border border-[#102F15]/25 group-hover:border-[#102F15] bg-white group-hover:bg-[#102F15] text-[#102F15] group-hover:text-[#D8CBB7] active:scale-95 flex items-center justify-center shrink-0 transition-all duration-300">
+                                        <i class="fas fa-plus text-xs"></i>
+                                    </a>
+                                @else
+                                    <button type="button"
+                                            wire:click.stop="openQuickView({{ $product->id }})"
+                                            title="Detail {{ $product->name }}"
+                                            class="w-9 h-9 rounded-full border border-[#102F15]/20 group-hover:border-[#102F15] bg-white group-hover:bg-[#102F15] text-[#102F15] group-hover:text-[#D8CBB7] active:scale-95 flex items-center justify-center shrink-0 transition-all duration-300">
+                                        <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M7 17L17 7"></path>
+                                            <path d="M8 7h9v9"></path>
+                                        </svg>
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     @endforeach
                 </div>
+
+                @if($canToggleMenu)
+                    {{-- Progressive Disclosure Expand / Collapse Control --}}
+                    <div wire:loading.class="opacity-60 pointer-events-none"
+                         wire:target="expandMenu,collapseMenu"
+                         class="pt-10 flex flex-col items-center gap-3 transition-opacity duration-200">
+                        <p class="text-[11px] font-heading font-semibold uppercase tracking-[0.18em] text-[#777777]">
+                            Menampilkan {{ $visibleProducts->count() }} dari {{ $totalFilteredProducts }} menu
+                        </p>
+
+                        @if(!$showAllMenu)
+                            <button type="button"
+                                    wire:key="btn-expand-menu"
+                                    wire:click="expandMenu"
+                                    class="px-8 py-3.5 rounded-full border border-[#102F15]/25 hover:border-[#102F15] hover:bg-[#102F15] text-[#102F15] hover:text-[#D8CBB7] active:scale-95 font-heading font-black text-[11px] uppercase tracking-[0.18em] transition-all duration-300 inline-flex items-center gap-2.5 group">
+                                <span>Tampilkan {{ $remainingMenuCount }} Menu Lainnya</span>
+                                <svg class="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M6 9l6 6 6-6"></path>
+                                </svg>
+                            </button>
+                        @else
+                            <button type="button"
+                                    wire:key="btn-collapse-menu"
+                                    wire:click="collapseMenu"
+                                    class="px-8 py-3.5 rounded-full border border-[#102F15]/20 hover:border-[#102F15] hover:bg-[#F6F2EB] text-[#102F15] active:scale-95 font-heading font-bold text-[11px] uppercase tracking-[0.18em] transition-all duration-300 inline-flex items-center gap-2.5 group">
+                                <span>Ringkas Daftar Menu</span>
+                                <svg class="w-3.5 h-3.5 group-hover:-translate-y-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M18 15l-6-6-6 6"></path>
+                                </svg>
+                            </button>
+                        @endif
+                    </div>
+                @endif
 
                 @if($selfOrderEnabled)
                     {{-- Bottom Full Menu CTA --}}
@@ -594,6 +659,7 @@
                     </div>
                 @endif
             @endif
+            </div>
 
         </div>
     </main>
@@ -601,7 +667,7 @@
     {{-- ========================================================================= --}}
     {{-- 8. FULL-BLEED ARCHITECTURAL SPLIT: SANCTUARY INDEX + BLACK MEMBER CLUB    --}}
     {{-- ========================================================================= --}}
-    <section id="sanctuary" class="grid grid-cols-1 lg:grid-cols-2">
+    <section id="sanctuary" class="scroll-mt-16 sm:scroll-mt-20 grid grid-cols-1 lg:grid-cols-2">
 
         {{-- Left Half: Warm Textured Sand (#D8CBB7) — The Space Index --}}
         <div class="bg-[#D8CBB7] text-[#102F15] cemara-grain px-6 sm:px-12 lg:px-16 py-20 sm:py-24 flex flex-col justify-between">
@@ -777,10 +843,10 @@
         $igUrl = 'https://www.instagram.com/cemarasore/';
         $emailAddress = 'cemarasore@gmail.com';
     @endphp
-    <footer id="visit" class="bg-[#0A0A0A] text-white">
+    <footer id="visit" class="scroll-mt-16 sm:scroll-mt-20 bg-[#0A0A0A] text-white">
         {{-- Top Location Band --}}
         <div class="bg-[#102F15] cemara-grain border-b border-[#D8CBB7]/15">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-18 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
                 <div class="lg:col-span-8 space-y-3">
                     <span class="text-[10.5px] font-heading font-bold uppercase tracking-[0.26em] text-[#D8CBB7] block">
                         07 / Lokasi
@@ -910,14 +976,20 @@
                 <div class="w-12 h-1 bg-[#102F15]/20 rounded-full mx-auto mb-5 sm:hidden cursor-pointer"
                      wire:click="closeQuickView"></div>
 
-                <div class="w-full aspect-[4/3] rounded-xl bg-[#EAE3D7] overflow-hidden relative mb-5 border border-[#102F15]/10">
+                <div class="w-full aspect-[4/3] rounded-xl {{ !empty($previewProduct->image) ? 'bg-[#F8F8F8]' : 'bg-[#EAE3D7]' }} overflow-hidden relative mb-5 border border-[#102F15]/10">
                     @if(!empty($previewProduct->image))
                         <img src="{{ asset('storage/' . $previewProduct->image) }}"
                              alt="{{ $previewProduct->name }}"
-                             class="w-full h-full object-cover">
+                             class="w-full h-full object-contain p-2">
                     @else
-                        <div class="w-full h-full flex items-center justify-center text-[#102F15]/25">
-                            <i class="fas fa-mug-hot text-5xl"></i>
+                        <div class="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#EFE9DF] relative select-none">
+                            <div class="absolute inset-3 rounded-lg border border-[#102F15]/10 pointer-events-none"></div>
+                            <span class="font-heading font-black text-5xl sm:text-6xl tracking-[0.1em] text-[#102F15]/80">
+                                {{ $previewProduct->initials }}
+                            </span>
+                            <span class="text-[9.5px] font-heading font-bold uppercase tracking-[0.22em] text-[#102F15]/45">
+                                Cemara Sore
+                            </span>
                         </div>
                     @endif
                     <div class="absolute top-3 left-3 bg-[#102F15] text-[#D8CBB7] text-[9.5px] font-heading font-bold px-3.5 py-1 rounded-full uppercase tracking-[0.18em]">

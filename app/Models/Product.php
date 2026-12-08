@@ -60,4 +60,20 @@ class Product extends Model
 
         return $this->category ? $this->category->addons()->where('addons.is_active', true)->get() : collect();
     }
+
+    public function getInitialsAttribute(): string
+    {
+        $cleaned = trim((string) preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', (string) $this->name));
+        $words = preg_split('/\s+/u', $cleaned, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if (count($words) >= 2) {
+            return mb_strtoupper(mb_substr($words[0], 0, 1) . mb_substr($words[1], 0, 1));
+        }
+
+        if (count($words) === 1) {
+            return mb_strtoupper(mb_substr($words[0], 0, 2));
+        }
+
+        return 'CS';
+    }
 }

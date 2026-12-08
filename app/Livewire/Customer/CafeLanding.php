@@ -20,6 +20,8 @@ class CafeLanding extends Component
     public $tableNumber = '';
     public $selectedCategory = 'all';
     public $search = '';
+    public bool $showAllMenu = false;
+    public int $initialMenuLimit = 8;
 
     // Quick View Modal
     public $previewProduct = null;
@@ -40,6 +42,28 @@ class CafeLanding extends Component
     public function selectCategory($cat)
     {
         $this->selectedCategory = $cat;
+        $this->showAllMenu = false;
+    }
+
+    public function updatedSearch()
+    {
+        $this->showAllMenu = false;
+    }
+
+    public function toggleShowAllMenu()
+    {
+        $this->showAllMenu = !$this->showAllMenu;
+    }
+
+    public function expandMenu()
+    {
+        $this->showAllMenu = true;
+    }
+
+    public function collapseMenu()
+    {
+        $this->showAllMenu = false;
+        $this->dispatch('menu-collapsed');
     }
 
     public function openQuickView($productId)
@@ -107,6 +131,18 @@ class CafeLanding extends Component
         }
 
         $products = $productsQuery->orderBy('id', 'asc')->get();
+
+        // Progressive Disclosure for Buku Menu (show 8 initially on "Semua", expand on demand;
+        // category tabs and search always display all matching items)
+        $totalActiveProducts = Product::where('is_active', true)->count();
+        $totalFilteredProducts = $products->count();
+        $hasSearch = trim((string) $this->search) !== '';
+        $isDefaultAllView = ($this->selectedCategory === 'all') && !$hasSearch;
+        $canToggleMenu = $isDefaultAllView && ($totalFilteredProducts > $this->initialMenuLimit);
+        $visibleProducts = ($canToggleMenu && !$this->showAllMenu)
+            ? $products->take($this->initialMenuLimit)
+            : $products;
+        $remainingMenuCount = max(0, $totalFilteredProducts - $visibleProducts->count());
 
         // 1. Fetch Top Coffee Products (Juara Kategori Kopi)
         $topCoffee = Product::where('is_active', true)
@@ -189,7 +225,36 @@ class CafeLanding extends Component
             $signaturesList->push($c3);
         }
 
-        // Fallback if no specific Coffee/Non-Coffee categories matched
+        // Top up remaining signature slots to always fill 4 showcase cards when available
+        if ($signaturesList->count() < 4) {
+            $excludeIds = $signaturesList->pluck('id')->all();
+            $needed = 4 - $signaturesList->count();
+
+            $extraWithImage = Product::where('is_active', true)
+                ->whereNotNull('image')
+                ->whereNotIn('id', $excludeIds)
+                ->with('category')
+                ->withSum(['transactionDetails as total_sold' => function ($q) {
+                    $q->whereHas('transaction', function ($t) {
+                        $t->where('status', 'completed');
+                    });
+                }], 'quantity')
+                ->orderByDesc('total_sold')
+                ->orderByDesc('price')
+                ->orderBy('id')
+                ->take($needed)
+                ->get();
+
+            foreach ($extraWithImage as $idx => $extra) {
+                $extra->badge_label = $signaturesList->isEmpty() && $idx === 0 ? 'Best Seller' : 'Top Ordered';
+                $extra->badge_bg = 'bg-[#102F15]';
+                $extra->badge_border = 'border border-[#D8CBB7]/40';
+                $extra->badge_icon = 'fas fa-award text-[#D8CBB7]';
+                $signaturesList->push($extra);
+            }
+        }
+
+        // Final fallback if store still has < 4 products with images
         if ($signaturesList->isEmpty()) {
             $fallbackProducts = Product::where('is_active', true)->with('category')->take(4)->get();
             foreach ($fallbackProducts as $idx => $fp) {
@@ -228,6 +293,11 @@ class CafeLanding extends Component
             'selfOrderEnabled' => (bool) config('app.self_order_enabled', false),
             'categories' => $categories,
             'products' => $products,
+            'visibleProducts' => $visibleProducts,
+            'totalActiveProducts' => $totalActiveProducts,
+            'totalFilteredProducts' => $totalFilteredProducts,
+            'remainingMenuCount' => $remainingMenuCount,
+            'canToggleMenu' => $canToggleMenu,
             'signatures' => $bestSellers,
             'bestSellers' => $bestSellers,
             'totalSold' => $totalSold,
