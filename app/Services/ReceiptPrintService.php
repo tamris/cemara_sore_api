@@ -252,12 +252,12 @@ class ReceiptPrintService
             $raw .= self::line32("Tukar Poin (" . $transaction->points_redeemed . " pt)", "-" . number_format($transaction->points_discount_amount, 0, ',', '.')) . "\n";
         }
 
-        if ($transaction->tax > 0) {
-            $taxNominal = ($transaction->tax <= 100)
-                ? ($transaction->subtotal * $transaction->tax / 100)
-                : $transaction->tax;
-            $taxLabel = "Pajak" . ($transaction->tax <= 100 ? ' (' . $transaction->tax . '%)' : '');
-            $raw .= self::line32($taxLabel, "+" . number_format($taxNominal, 0, ',', '.')) . "\n";
+        $receiptTaxLine = \App\Services\TaxService::formatReceiptLine($transaction, $setting);
+        if ($receiptTaxLine) {
+            $raw .= self::line32(
+                $receiptTaxLine['label'],
+                $receiptTaxLine['prefix'] . number_format($receiptTaxLine['amount'], 0, ',', '.')
+            ) . "\n";
         }
 
         // 5. GRAND TOTAL (DOUBLE HEIGHT, BUKAN BOLD)

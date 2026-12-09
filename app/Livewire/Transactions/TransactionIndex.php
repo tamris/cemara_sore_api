@@ -9,7 +9,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 
 #[Layout('components.layouts.app')]
-#[Title('Riwayat Transaksi - POS Cafe')]
+#[Title('Riwayat Transaksi - Cemara Sore')]
 class TransactionIndex extends Component
 {
     use WithPagination;
@@ -53,8 +53,8 @@ class TransactionIndex extends Component
 
     public function mount()
     {
-        // Kasir fokus pada transaksi Hari Ini secara default, Admin memantau Bulan Ini
-        if (auth()->check() && auth()->user()->role === 'admin') {
+        // Kasir fokus pada transaksi Hari Ini secara default, Admin/Owner memantau Bulan Ini
+        if (auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true)) {
             $this->setFilterThisMonth();
         } else {
             $this->setFilterToday();
@@ -70,7 +70,7 @@ class TransactionIndex extends Component
               ->orWhere('payment_status', 'paid');
         });
 
-        if (auth()->check() && auth()->user()->role !== 'admin') {
+        if (auth()->check() && !in_array(auth()->user()->role, ['admin', 'owner'], true)) {
             $query->where(function($q) {
                 $q->where('user_id', auth()->id())
                   ->orWhere('order_source', 'self_order');
@@ -97,7 +97,7 @@ class TransactionIndex extends Component
               ->orWhere('payment_status', 'paid');
         });
 
-        if (auth()->check() && auth()->user()->role !== 'admin') {
+        if (auth()->check() && !in_array(auth()->user()->role, ['admin', 'owner'], true)) {
             $query->where(function($q) {
                 $q->where('user_id', auth()->id())
                   ->orWhere('order_source', 'self_order');
@@ -116,7 +116,7 @@ class TransactionIndex extends Component
             return;
         }
 
-        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+        $isAdmin = auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true);
 
         // Validasi khusus kasir: hanya boleh membatalkan jika shift transaksi masih AKTIF (Open)
         if (!$isAdmin) {
@@ -151,7 +151,7 @@ class TransactionIndex extends Component
     {
         if (!$this->cancelTransactionId) return;
 
-        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+        $isAdmin = auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true);
         $transaction = Transaction::with('shift')->find($this->cancelTransactionId);
 
         if (!$transaction || $transaction->status === 'cancelled') {
@@ -214,7 +214,7 @@ class TransactionIndex extends Component
 
     public function render()
     {
-        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+        $isAdmin = auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true);
         $userId = auth()->id();
 
         $query = Transaction::with(['user', 'cancelledBy', 'shift'])->latest();

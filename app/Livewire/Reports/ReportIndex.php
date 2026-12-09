@@ -14,7 +14,7 @@ use App\Exports\SalesReportExport;
 use Carbon\Carbon;
 
 #[Layout('components.layouts.app')]
-#[Title('Laporan Ringkasan - POS Cafe')]
+#[Title('Laporan Penjualan - Cemara Sore')]
 class ReportIndex extends Component
 {
     use WithPagination;
@@ -117,16 +117,28 @@ class ReportIndex extends Component
         $dateFrom = $this->dateFrom . ' 00:00:00';
         $dateTo = $this->dateTo . ' 23:59:59';
 
-        $summaryQuery = Transaction::whereBetween('created_at', [$dateFrom, $dateTo])->where('status', 'completed');
+        $completedSalesScope = function ($query) {
+            return $query->where('transactions.status', 'completed')
+                ->where(function ($q) {
+                    $q->where('transactions.order_source', '!=', 'self_order')
+                      ->orWhere('transactions.payment_status', 'paid');
+                });
+        };
 
-        $this->totalTransactions = $summaryQuery->count();
-        $this->totalRevenue = (float) $summaryQuery->sum('total');
+        $summaryQuery = $completedSalesScope(
+            Transaction::whereBetween('transactions.created_at', [$dateFrom, $dateTo])
+        );
 
-        $this->totalProfit = (float) Transaction::whereBetween('transactions.created_at', [$dateFrom, $dateTo])
-            ->where('transactions.status', 'completed')
+        $this->totalTransactions = (clone $summaryQuery)->count();
+        $this->totalRevenue = (float) (clone $summaryQuery)->sum('transactions.total');
+
+        $rawProfit = (float) (clone $summaryQuery)
             ->join('transaction_details', 'transactions.id', '=', 'transaction_details.transaction_id')
             ->sum('transaction_details.profit');
+        $totalDiscountImpact = (float) (clone $summaryQuery)
+            ->sum(DB::raw("COALESCE(transactions.discount, 0) + COALESCE(transactions.points_discount_amount, 0) + CASE WHEN transactions.tax_mode = 'include' THEN COALESCE(transactions.tax, 0) ELSE 0 END"));
 
+        $this->totalProfit = max(0, $rawProfit - $totalDiscountImpact);
         $this->profitMargin = $this->totalRevenue > 0 ? round(($this->totalProfit / $this->totalRevenue) * 100, 1) : 0;
 
         // Komparasi Periode Sebelumnya yang Sama Panjang (Dynamic Previous Period)
@@ -137,13 +149,17 @@ class ReportIndex extends Component
         $prevTo = $from->copy()->subDay()->endOfDay();
         $prevFrom = $prevTo->copy()->subDays($diffInDays - 1)->startOfDay();
 
-        $prevSummary = Transaction::whereBetween('created_at', [$prevFrom, $prevTo])->where('status', 'completed');
-        $prevRevenue = (float) (clone $prevSummary)->sum('total');
+        $prevSummary = $completedSalesScope(
+            Transaction::whereBetween('transactions.created_at', [$prevFrom, $prevTo])
+        );
+        $prevRevenue = (float) (clone $prevSummary)->sum('transactions.total');
         $prevTransactions = (clone $prevSummary)->count();
-        $prevProfit = (float) Transaction::whereBetween('transactions.created_at', [$prevFrom, $prevTo])
-            ->where('transactions.status', 'completed')
+        $prevRawProfit = (float) (clone $prevSummary)
             ->join('transaction_details', 'transactions.id', '=', 'transaction_details.transaction_id')
             ->sum('transaction_details.profit');
+        $prevDiscountImpact = (float) (clone $prevSummary)
+            ->sum(DB::raw("COALESCE(transactions.discount, 0) + COALESCE(transactions.points_discount_amount, 0) + CASE WHEN transactions.tax_mode = 'include' THEN COALESCE(transactions.tax, 0) ELSE 0 END"));
+        $prevProfit = max(0, $prevRawProfit - $prevDiscountImpact);
         $prevMargin = $prevRevenue > 0 ? round(($prevProfit / $prevRevenue) * 100, 1) : 0;
 
         $this->revenueGrowth = $this->calculateGrowth($this->totalRevenue, $prevRevenue);
@@ -151,14 +167,12 @@ class ReportIndex extends Component
         $this->transactionsGrowth = $this->calculateGrowth($this->totalTransactions, $prevTransactions);
         $this->marginGrowth = $this->calculateGrowth($this->profitMargin, $prevMargin);
 
-        $transactions = Transaction::with(['user', 'details'])
-            ->whereBetween('created_at', [$dateFrom, $dateTo])
-            ->where(function($q) {
-                $q->where('order_source', '!=', 'self_order')
-                  ->orWhere('payment_status', 'paid');
-            })
-            ->latest()
-            ->paginate(12, ['*'], 'penjualanPage'); 
+        $transactions = $completedSalesScope(
+            Transaction::with(['user', 'details'])
+                ->whereBetween('transactions.created_at', [$dateFrom, $dateTo])
+        )
+            ->latest('transactions.created_at')
+            ->paginate(12, ['*'], 'penjualanPage');
 
         return view('livewire.reports.report-index', [
             'transactions' => $transactions

@@ -1,249 +1,213 @@
-<div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+<div class="min-h-screen bg-[#F7F7F5] dark:bg-[#0D1110] transition-colors duration-200">
     {{-- 1. Sidebar --}}
     @include('livewire.includes.sidebar')
 
     {{-- 2. Main Content Wrapper --}}
     <div class="main-content-layout flex flex-col min-h-screen">
-        
+
         {{-- Header --}}
         @include('livewire.includes.header', [
-            'title' => 'Manajemen Pengguna', 
-            'subtitle' => 'Kelola hak akses administrator dan kasir cafe'
+            'title' => 'Pengguna',
+            'subtitle' => 'Kelola akun administrator dan staf kasir',
         ])
 
         {{-- Content --}}
-        <main class="p-4 sm:p-6 space-y-6 flex-1">
-            
-            {{-- Flash Messages --}}
-            @if (session()->has('success'))
-                <div class="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4 animate-fade-in">
-                    <div class="flex items-center space-x-3">
-                        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        <p class="text-emerald-800 dark:text-emerald-300 font-medium text-xs sm:text-sm">{{ session('success') }}</p>
-                    </div>
-                </div>
-            @endif
-            @if (session()->has('error'))
-                <div class="bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-xl p-4 animate-fade-in">
-                    <div class="flex items-center space-x-3">
-                        <svg class="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        <p class="text-rose-800 dark:text-rose-300 font-medium text-xs sm:text-sm">{{ session('error') }}</p>
-                    </div>
-                </div>
-            @endif
+        <main class="p-4 sm:p-6 space-y-5 flex-1 max-w-[1600px] w-full mx-auto">
+
+            @include('livewire.includes.flash-toast')
 
             {{-- Main Card --}}
-            <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm transition-colors overflow-hidden">
-                
-                {{-- Card Header & Filter Box --}}
-                <div class="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700">
-                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="bg-white dark:bg-[#141A18] rounded-xl border border-stone-200/80 dark:border-white/10 transition-colors overflow-hidden">
+
+                {{-- Card Header & Toolbar --}}
+                <div class="p-4 sm:p-5 border-b border-stone-200/80 dark:border-white/10 space-y-4">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
                         <div>
-                            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Daftar Pengguna & Kasir</h2>
-                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Kelola data login akun kasir dan status akses sistem</p>
+                            <h2 class="text-sm sm:text-base font-semibold text-stone-900 dark:text-white tracking-tight">Daftar Pengguna & Kasir</h2>
+                            <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Kelola akun login, PIN aplikasi, dan izin akses sistem</p>
                         </div>
-                        
-                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                             {{-- Filter Role --}}
-                            <div class="relative group w-full sm:w-auto">
-                                <div class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 group-hover:text-blue-500 transition-colors">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"></path></svg>
-                                </div>
+                            <div class="relative w-full sm:w-44">
                                 <select wire:model.live="roleFilter"
-                                    class="appearance-none w-full sm:w-48 pl-10 pr-10 py-2 sm:py-2.5 text-xs sm:text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white cursor-pointer transition-all outline-none">
+                                    aria-label="Filter Jabatan"
+                                    class="appearance-none w-full pl-3.5 pr-9 py-2 text-xs sm:text-sm font-medium border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer transition-colors">
                                     <option value="">Semua Jabatan</option>
-                                    <option value="admin">Administrator (Pemilik)</option>
+                                    <option value="admin">Administrator</option>
                                     <option value="kasir">Kasir (Staf)</option>
                                 </select>
-                                <div class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-slate-400">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9"></path></svg>
-                                </div>
+                                <svg class="w-4 h-4 text-stone-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
                             </div>
 
                             {{-- Search Input --}}
                             <div class="relative w-full sm:w-56">
                                 <input type="text" wire:model.live.debounce.300ms="search"
-                                    placeholder="Cari nama / email..."
-                                    class="w-full pl-10 pr-4 py-2 sm:py-2.5 text-xs sm:text-sm border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-slate-900 dark:focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500">
-                                <svg class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-2.5 sm:top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                    placeholder="Cari nama atau email..."
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-500 transition-colors">
+                                <svg class="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                 </svg>
                             </div>
 
-                            {{-- Tombol Tambah --}}
-                            <button wire:click="openModal" class="bg-slate-900 dark:bg-blue-600 text-white px-4 py-2 sm:py-2.5 rounded-lg hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors flex items-center justify-center space-x-2 font-semibold text-xs sm:text-sm shadow-sm active:scale-95 shrink-0">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            {{-- Primary CTA --}}
+                            <button type="button" wire:click="openModal"
+                                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#102F15] hover:bg-[#194320] dark:bg-[#D8CBB7] dark:hover:bg-white text-white dark:text-[#0D1A0F] font-semibold text-xs sm:text-sm transition-colors cursor-pointer shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                                 </svg>
                                 <span>Tambah Pengguna</span>
                             </button>
                         </div>
                     </div>
 
-                    {{-- Status Filter Tabs (Semua, Aktif, Non-aktif, Arsip) --}}
-                    <div class="flex items-center gap-2 mt-5 pt-4 border-t border-slate-100 dark:border-slate-700/60 overflow-x-auto scrollbar-none text-xs">
-                        <button wire:click="setStatusFilter('all')"
-                            class="px-3.5 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 whitespace-nowrap {{ $statusFilter === 'all' ? 'bg-slate-900 text-white dark:bg-blue-600 shadow-xs' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600' }}">
-                            <span>Semua Pengguna</span>
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold {{ $statusFilter === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200' }}">{{ $countAll }}</span>
+                    {{-- Segmented Status Tabs --}}
+                    <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-stone-100/90 dark:bg-white/[0.05] overflow-x-auto max-w-full scrollbar-none">
+                        <button type="button" wire:click="setStatusFilter('all')"
+                            class="px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer {{ $statusFilter === 'all' ? 'bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white shadow-xs' : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white' }}">
+                            <span>Semua</span>
+                            <span class="tabular-nums text-[11px] font-semibold px-1.5 py-0.2 rounded {{ $statusFilter === 'all' ? 'bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200' : 'text-stone-400 dark:text-stone-500' }}">{{ $countAll }}</span>
                         </button>
 
-                        <button wire:click="setStatusFilter('active')"
-                            class="px-3.5 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 whitespace-nowrap {{ $statusFilter === 'active' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/60 dark:border-emerald-800/40' }}">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span>Aktif (Bisa Login)</span>
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold {{ $statusFilter === 'active' ? 'bg-white/20 text-white' : 'bg-emerald-200/70 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200' }}">{{ $countActive }}</span>
+                        <button type="button" wire:click="setStatusFilter('active')"
+                            class="px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer {{ $statusFilter === 'active' ? 'bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white shadow-xs' : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white' }}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            <span>Aktif</span>
+                            <span class="tabular-nums text-[11px] font-semibold px-1.5 py-0.2 rounded {{ $statusFilter === 'active' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-stone-400 dark:text-stone-500' }}">{{ $countActive }}</span>
                         </button>
 
-                        <button wire:click="setStatusFilter('inactive')"
-                            class="px-3.5 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 whitespace-nowrap {{ $statusFilter === 'inactive' ? 'bg-amber-600 text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200/60 dark:border-amber-800/40' }}">
-                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                            <span>Non-Aktif (Dibekukan)</span>
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold {{ $statusFilter === 'inactive' ? 'bg-white/20 text-white' : 'bg-amber-200/70 dark:bg-amber-800 text-amber-800 dark:text-amber-200' }}">{{ $countInactive }}</span>
+                        <button type="button" wire:click="setStatusFilter('inactive')"
+                            class="px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer {{ $statusFilter === 'inactive' ? 'bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white shadow-xs' : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white' }}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            <span>Non-Aktif</span>
+                            <span class="tabular-nums text-[11px] font-semibold px-1.5 py-0.2 rounded {{ $statusFilter === 'inactive' ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'text-stone-400 dark:text-stone-500' }}">{{ $countInactive }}</span>
                         </button>
 
-                        <button wire:click="setStatusFilter('trashed')"
-                            class="px-3.5 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 whitespace-nowrap {{ $statusFilter === 'trashed' ? 'bg-rose-700 text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30' }}">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <button type="button" wire:click="setStatusFilter('trashed')"
+                            class="px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer {{ $statusFilter === 'trashed' ? 'bg-white dark:bg-[#1B2220] text-rose-700 dark:text-rose-300 shadow-xs' : 'text-stone-600 dark:text-stone-400 hover:text-rose-600 dark:hover:text-rose-400' }}">
                             <span>Arsip</span>
                             @if($countTrashed > 0)
-                                <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold {{ $statusFilter === 'trashed' ? 'bg-white/20 text-white' : 'bg-rose-200 dark:bg-rose-900 text-rose-800 dark:text-rose-200' }}">{{ $countTrashed }}</span>
+                                <span class="tabular-nums text-[11px] font-semibold px-1.5 py-0.2 rounded {{ $statusFilter === 'trashed' ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400' }}">{{ $countTrashed }}</span>
                             @endif
                         </button>
                     </div>
                 </div>
 
                 {{-- Table Responsive Area --}}
-                <div class="overflow-x-auto scrollbar-thin">
-                    <table class="w-full text-left border-collapse min-w-[700px]">
-                        <thead class="bg-slate-50 dark:bg-slate-700/50 text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
+                <div class="admin-table-wrap scrollbar-thin" tabindex="0" role="region" aria-label="Daftar Pengguna">
+                    <table class="w-full text-left border-collapse min-w-[720px]">
+                        <thead class="bg-stone-50/80 dark:bg-white/[0.02] text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-semibold border-b border-stone-200/80 dark:border-white/10">
                             <tr>
-                                <th class="px-5 sm:px-6 py-3.5">Nama Pengguna</th>
-                                <th class="px-5 sm:px-6 py-3.5">Email Login</th>
-                                <th class="px-5 sm:px-6 py-3.5">Jabatan / Role</th>
-                                <th class="px-5 sm:px-6 py-3.5 text-center">Status Akses</th>
-                                <th class="px-5 sm:px-6 py-3.5">Terdaftar</th>
-                                <th class="px-5 sm:px-6 py-3.5 text-right">Aksi</th>
+                                <th class="px-5 py-3">Pengguna</th>
+                                <th class="px-4 py-3">Email Login</th>
+                                <th class="px-4 py-3">Jabatan</th>
+                                <th class="px-4 py-3 text-center">Status Akses</th>
+                                <th class="px-4 py-3">Terdaftar</th>
+                                <th class="px-5 py-3 text-right">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200 dark:divide-slate-700 text-xs sm:text-sm">
+                        <tbody class="divide-y divide-stone-100 dark:divide-white/[0.06] text-xs sm:text-sm">
                             @forelse($users as $user)
-                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors {{ $user->trashed() ? 'opacity-70 bg-rose-50/20 dark:bg-rose-950/10' : '' }}">
+                            <tr class="hover:bg-stone-50/70 dark:hover:bg-white/[0.02] transition-colors {{ $user->trashed() ? 'opacity-70 bg-rose-50/20 dark:bg-rose-950/10' : '' }}">
                                 {{-- Nama --}}
-                                <td class="px-5 sm:px-6 py-3.5 whitespace-nowrap">
-                                    <div class="flex items-center space-x-3">
-                                        <div class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold text-sm border border-slate-200 dark:border-slate-600 shrink-0">
+                                <td class="px-5 py-3.5 whitespace-nowrap">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-full bg-[#102F15]/10 dark:bg-[#D8CBB7]/15 text-[#102F15] dark:text-[#D8CBB7] flex items-center justify-center font-semibold text-xs shrink-0">
                                             {{ strtoupper(substr($user->name, 0, 1)) }}
                                         </div>
-                                        <div>
-                                            <div class="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                                <span>{{ $user->name }}</span>
-                                                @if(auth()->id() === $user->id)
-                                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold">Anda</span>
-                                                @endif
-                                                @if($user->trashed())
-                                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-semibold">Diarsipkan</span>
-                                                @endif
-                                            </div>
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="font-medium text-stone-900 dark:text-white">{{ $user->name }}</span>
+                                            @if(auth()->id() === $user->id)
+                                                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-300 font-semibold">Anda</span>
+                                            @endif
+                                            @if($user->trashed())
+                                                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold">Arsip</span>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
 
                                 {{-- Email --}}
-                                <td class="px-5 sm:px-6 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300 font-mono text-xs">
+                                <td class="px-4 py-3.5 whitespace-nowrap text-stone-600 dark:text-stone-300 font-mono text-xs">
                                     {{ $user->email }}
                                 </td>
 
                                 {{-- Jabatan --}}
-                                <td class="px-5 sm:px-6 py-3.5 whitespace-nowrap">
-                                    @if($user->role === 'admin')
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                            Administrator (Pemilik)
+                                <td class="px-4 py-3.5 whitespace-nowrap">
+                                    @if(in_array($user->role, ['admin', 'owner'], true))
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#102F15]/10 dark:bg-[#D8CBB7]/15 text-[#102F15] dark:text-[#D8CBB7]">
+                                            {{ $user->role === 'owner' ? 'Owner' : 'Administrator' }}
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                            Kasir (Staf)
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-stone-100 dark:bg-white/[0.07] text-stone-700 dark:text-stone-300">
+                                            Kasir
                                         </span>
                                     @endif
                                 </td>
 
                                 {{-- Status Akses Toggle --}}
-                                <td class="px-5 sm:px-6 py-3.5 whitespace-nowrap text-center">
+                                <td class="px-4 py-3.5 whitespace-nowrap text-center">
                                     @if($user->trashed())
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
                                             Diarsipkan
                                         </span>
                                     @else
-                                        <button wire:click="toggleStatus({{ $user->id }})" 
-                                            @if(auth()->id() === $user->id) disabled title="Akun yang sedang login tidak dapat dinonaktifkan" @else title="Klik untuk ubah status izin login kasir" @endif
-                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all border {{ auth()->id() === $user->id ? 'cursor-not-allowed opacity-80' : 'cursor-pointer' }} {{ $user->is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:bg-slate-200' }}">
-                                            <span class="w-1.5 h-1.5 rounded-full {{ $user->is_active ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                                        <button type="button" wire:click="toggleStatus({{ $user->id }})"
+                                            @if(auth()->id() === $user->id) disabled title="Akun yang sedang login tidak dapat dinonaktifkan" @else title="Klik untuk ubah status login" @endif
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors border {{ auth()->id() === $user->id ? 'cursor-not-allowed opacity-75' : 'cursor-pointer' }} {{ $user->is_active ? 'bg-emerald-50/80 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20' : 'bg-stone-100 text-stone-500 border-stone-200 dark:bg-white/[0.05] dark:text-stone-400 dark:border-white/10 hover:bg-stone-200/70 dark:hover:bg-white/10' }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $user->is_active ? 'bg-emerald-500' : 'bg-stone-400' }}"></span>
                                             <span>{{ $user->is_active ? 'Aktif' : 'Non-Aktif' }}</span>
-                                            @if(auth()->id() !== $user->id)
-                                                <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"></path></svg>
-                                            @endif
                                         </button>
                                     @endif
                                 </td>
 
                                 {{-- Terdaftar --}}
-                                <td class="px-5 sm:px-6 py-3.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
+                                <td class="px-4 py-3.5 whitespace-nowrap text-stone-500 dark:text-stone-400 tabular-nums text-xs">
                                     {{ $user->created_at->format('d M Y') }}
                                 </td>
 
                                 {{-- Aksi --}}
-                                <td class="px-5 sm:px-6 py-3.5 whitespace-nowrap text-right space-x-1.5 shrink-0">
-                                    @if($user->trashed())
-                                        {{-- Pulihkan --}}
-                                        <button onclick="confirmRestoreUser({{ $user->id }}, '{{ $user->name }}')"
-                                            class="inline-flex items-center px-2.5 py-1.5 border border-emerald-300 dark:border-emerald-800 text-xs font-medium rounded-lg text-emerald-700 dark:text-emerald-400 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors active:scale-95 cursor-pointer">
-                                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                                            Pulihkan
-                                        </button>
-
-                                        {{-- Hapus Permanen --}}
-                                        <button onclick="confirmForceDeleteUser({{ $user->id }}, '{{ $user->name }}')"
-                                            class="inline-flex items-center px-2.5 py-1.5 border border-rose-300 dark:border-rose-800 text-xs font-medium rounded-lg text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors active:scale-95 cursor-pointer">
-                                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                            Hapus Permanen
-                                        </button>
-                                    @else
-                                        {{-- Edit User --}}
-                                        <button wire:click="edit({{ $user->id }})" class="inline-flex items-center px-2.5 py-1.5 border border-slate-300 dark:border-slate-600 text-xs font-medium rounded-lg text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors active:scale-95 cursor-pointer">
-                                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                                            </svg>
-                                            Edit
-                                        </button>
-                                        
-                                        @if(auth()->id() !== $user->id)
-                                            <button onclick="confirmDeleteUser({{ $user->id }}, '{{ $user->name }}')" class="inline-flex items-center px-2.5 py-1.5 border border-rose-300 dark:border-rose-800/60 text-xs font-medium rounded-lg text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors active:scale-95 cursor-pointer" title="Arsipkan Pengguna">
-                                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                                </svg>
-                                                Hapus
+                                <td class="px-5 py-3.5 whitespace-nowrap text-right">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        @if($user->trashed())
+                                            <button type="button" onclick="confirmRestoreUser({{ $user->id }}, @js($user->name))"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-white dark:bg-transparent hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer">
+                                                Pulihkan
                                             </button>
+
+                                            <button type="button" onclick="confirmForceDeleteUser({{ $user->id }}, @js($user->name))"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-400 bg-white dark:bg-transparent hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">
+                                                Hapus Permanen
+                                            </button>
+                                        @else
+                                            <button type="button" wire:click="edit({{ $user->id }})"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 text-xs font-medium text-stone-700 dark:text-stone-200 bg-white dark:bg-white/[0.03] hover:bg-stone-50 dark:hover:bg-white/[0.08] transition-colors cursor-pointer">
+                                                Edit
+                                            </button>
+
+                                            @if(auth()->id() !== $user->id)
+                                                <button type="button" onclick="confirmDeleteUser({{ $user->id }}, @js($user->name))"
+                                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 text-xs font-medium text-rose-600 dark:text-rose-400 bg-white dark:bg-white/[0.03] hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:border-rose-200 dark:hover:border-rose-500/30 transition-colors cursor-pointer"
+                                                    title="Arsipkan Pengguna">
+                                                    Arsipkan
+                                                </button>
+                                            @endif
                                         @endif
-                                    @endif
+                                    </div>
                                 </td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-12 text-center">
-                                    <div class="flex flex-col items-center justify-center">
-                                        <svg class="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                                        <p class="text-slate-500 dark:text-slate-400 font-medium text-xs sm:text-sm">
-                                            @if($statusFilter === 'trashed')
-                                                Arsip kosong. Tidak ada akun pengguna yang diarsipkan.
-                                            @else
-                                                Tidak ada data pengguna yang sesuai dengan filter.
-                                            @endif
-                                        </p>
-                                    </div>
+                                <td colspan="6" class="px-6 py-14 text-center">
+                                    <p class="text-stone-500 dark:text-stone-400 font-medium text-sm">
+                                        @if($statusFilter === 'trashed')
+                                            Tidak ada akun pengguna yang diarsipkan.
+                                        @else
+                                            Tidak ada pengguna yang sesuai dengan filter.
+                                        @endif
+                                    </p>
                                 </td>
                             </tr>
                             @endforelse
@@ -253,7 +217,7 @@
 
                 {{-- Pagination --}}
                 @if($users->hasPages())
-                <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+                <div class="px-5 py-3.5 border-t border-stone-200/80 dark:border-white/10">
                     {{ $users->links() }}
                 </div>
                 @endif
@@ -263,100 +227,110 @@
 
     {{-- Modal Form --}}
     @if($isOpen)
-    <div class="fixed inset-0 z-50 overflow-y-auto">
-        <div class="flex items-center justify-center min-h-screen px-4 text-center sm:p-0">
-            
+    <div class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="user-modal-title"
+         x-data @keydown.window.escape="$wire.closeModal()">
+        <div class="flex items-center justify-center min-h-screen px-4 py-6">
             {{-- Backdrop --}}
-            <div class="fixed inset-0 transition-opacity bg-slate-900/60 backdrop-blur-xs" wire:click="closeModal"></div>
+            <div class="fixed inset-0 bg-stone-950/50 backdrop-blur-[2px] transition-opacity" wire:click="closeModal"></div>
 
             {{-- Modal Content --}}
-            <div class="inline-block bg-white dark:bg-slate-800 rounded-xl text-left overflow-hidden shadow-xl transform transition-all max-w-lg w-full my-8 border border-slate-200 dark:border-slate-700">
+            <div class="relative bg-white dark:bg-[#151B19] rounded-2xl text-left overflow-hidden shadow-xl max-w-lg w-full border border-stone-200/80 dark:border-white/10">
                 <form wire:submit.prevent="{{ $isEdit ? 'update' : 'store' }}">
-                    
                     {{-- Modal Header --}}
-                    <div class="bg-slate-900 dark:bg-slate-700 text-white px-5 sm:px-6 py-4 border-b border-slate-800 dark:border-slate-600 flex justify-between items-center">
-                        <h3 class="text-base font-bold">
-                            {{ $isEdit ? 'Ubah Data Pengguna' : 'Tambah Pengguna Baru' }}
-                        </h3>
-                        <button type="button" wire:click="closeModal" class="text-white hover:opacity-80 transition-opacity p-1 cursor-pointer">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    <div class="px-5 sm:px-6 py-4 border-b border-stone-200/80 dark:border-white/10 flex items-center justify-between">
+                        <div>
+                            <h3 id="user-modal-title" class="text-base font-semibold text-stone-900 dark:text-white">
+                                {{ $isEdit ? 'Ubah Data Pengguna' : 'Tambah Pengguna Baru' }}
+                            </h3>
+                            <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Atur kredensial login dan peran staf</p>
+                        </div>
+                        <button type="button" wire:click="closeModal" aria-label="Tutup"
+                            class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/5 transition-colors cursor-pointer">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
                         </button>
                     </div>
 
                     {{-- Modal Body --}}
-                    <div class="bg-white dark:bg-slate-800 p-5 sm:p-6 space-y-4">
-                        
+                    <div class="p-5 sm:p-6 space-y-4">
                         {{-- Nama --}}
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase">Nama Lengkap <span class="text-rose-500">*</span></label>
-                            <input type="text" wire:model="name" class="block w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-slate-900 dark:focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" placeholder="Contoh: Budi Santoso">
-                            @error('name') <span class="text-rose-500 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Nama Lengkap <span class="text-rose-500">*</span></label>
+                            <input type="text" wire:model="name"
+                                class="block w-full px-3.5 py-2 text-sm border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400"
+                                placeholder="Contoh: Raka Pratama">
+                            @error('name') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
                         {{-- Email --}}
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase">Email Login <span class="text-rose-500">*</span></label>
-                            <input type="email" wire:model="email" class="block w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-slate-900 dark:focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" placeholder="budi@poscafe.com">
-                            @error('email') <span class="text-rose-500 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Email Login <span class="text-rose-500">*</span></label>
+                            <input type="email" wire:model="email"
+                                class="block w-full px-3.5 py-2 text-sm border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400"
+                                placeholder="kasir@cemarasore.com">
+                            @error('email') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
                         {{-- Password & PIN Grid --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {{-- Password --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase">Password {{ $isEdit ? '(Opsional)' : '*' }}</label>
-                                <input type="password" wire:model="password" placeholder="{{ $isEdit ? 'Kosongkan jika tetap' : 'Min. 6 karakter' }}" class="block w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-slate-900 dark:focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400">
-                                @error('password') <span class="text-rose-500 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Password {{ $isEdit ? '(Opsional)' : '*' }}</label>
+                                <input type="password" wire:model="password"
+                                    placeholder="{{ $isEdit ? 'Kosongkan jika tetap' : 'Min. 6 karakter' }}"
+                                    class="block w-full px-3.5 py-2 text-sm border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400">
+                                @error('password') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                             </div>
 
-                            {{-- PIN 6 Digit --}}
                             <div>
                                 <div class="flex items-center justify-between mb-1.5">
-                                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase">PIN Apps <span class="text-rose-500">*</span></label>
-                                    <button type="button" wire:click="generateRandomPin" class="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer">Acak PIN</button>
+                                    <label class="block text-xs font-medium text-stone-700 dark:text-stone-300">PIN Aplikasi <span class="text-rose-500">*</span></label>
+                                    <button type="button" wire:click="generateRandomPin"
+                                        class="text-[11px] text-[#102F15] dark:text-[#D8CBB7] hover:underline font-semibold cursor-pointer">Acak PIN</button>
                                 </div>
-                                <input type="text" wire:model="pin" maxlength="6" placeholder="6 Digit (123456)" class="block w-full px-3 py-2 text-xs sm:text-sm font-mono tracking-widest border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-slate-900 dark:focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400">
-                                @error('pin') <span class="text-rose-500 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                                <input type="text" wire:model="pin" maxlength="6" placeholder="6 digit angka"
+                                    class="block w-full px-3.5 py-2 text-sm font-mono tracking-widest border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400">
+                                @error('pin') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                             </div>
                         </div>
 
                         {{-- Role --}}
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">Jabatan</label>
-                            <div class="relative group">
-                                <div class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 group-hover:text-blue-500 transition-colors">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                </div>
-                                <select wire:model="role" class="appearance-none block w-full pl-10 pr-10 py-2 text-xs sm:text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white cursor-pointer transition-all outline-none">
+                            <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Jabatan</label>
+                            <div class="relative">
+                                <select wire:model="role"
+                                    class="appearance-none block w-full pl-3.5 pr-9 py-2 text-sm font-medium border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer">
                                     <option value="kasir">Kasir (Staf)</option>
                                     <option value="admin">Administrator (Pemilik)</option>
                                 </select>
-                                <div class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-slate-400">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9"></path></svg>
-                                </div>
+                                <svg class="w-4 h-4 text-stone-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
                             </div>
-                            @error('role') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            @error('role') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
                         {{-- Status Akun (is_active) --}}
-                        <div class="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                        <div class="bg-stone-50 dark:bg-white/[0.03] p-3.5 rounded-xl border border-stone-200/80 dark:border-white/10 flex items-center justify-between gap-4">
                             <div>
-                                <span class="text-xs font-bold text-slate-800 dark:text-slate-200 block">Status Izin Akses Login</span>
-                                <span class="text-[11px] text-slate-500 dark:text-slate-400">Aktifkan agar akun kasir dapat melakukan login ke sistem POS</span>
+                                <span class="text-xs font-semibold text-stone-800 dark:text-stone-200 block">Izin Akses Login</span>
+                                <span class="text-[11px] text-stone-500 dark:text-stone-400">Aktifkan agar akun dapat masuk ke sistem POS</span>
                             </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                 <input type="checkbox" wire:model="is_active" class="sr-only peer">
-                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-600"></div>
+                                <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-white/20 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:peer-checked:after:bg-[#0D1A0F] after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#102F15] dark:peer-checked:bg-[#D8CBB7]"></div>
                             </label>
                         </div>
                     </div>
-                    
+
                     {{-- Modal Footer --}}
-                    <div class="bg-slate-50 dark:bg-slate-700/50 px-5 sm:px-6 py-3.5 flex justify-end space-x-2.5 border-t border-slate-200 dark:border-slate-700">
-                        <button type="button" wire:click="closeModal" class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-colors font-medium text-xs cursor-pointer">
+                    <div class="px-5 sm:px-6 py-3.5 border-t border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02] flex justify-end gap-2">
+                        <button type="button" wire:click="closeModal"
+                            class="px-4 py-2 border border-stone-200 dark:border-white/10 rounded-lg text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5 transition-colors font-medium text-xs cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" class="px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white rounded-lg hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors font-semibold text-xs shadow-sm active:scale-95 cursor-pointer">
+                        <button type="submit"
+                            class="px-4 py-2 bg-[#102F15] hover:bg-[#194320] dark:bg-[#D8CBB7] dark:hover:bg-white text-white dark:text-[#0D1A0F] rounded-lg transition-colors font-semibold text-xs cursor-pointer">
                             {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Pengguna' }}
                         </button>
                     </div>
@@ -369,67 +343,37 @@
 
 @push('scripts')
 <script>
-    function confirmDeleteUser(userId, userName) {
-        Swal.fire({
+    async function confirmDeleteUser(userId, userName) {
+        const ok = await window.cemaraConfirm({
             title: 'Arsipkan Pengguna?',
-            html: `<div class="text-left text-xs space-y-2">
-                    <p class="font-semibold text-sm text-slate-800 dark:text-slate-200">Pengguna: <span class="text-rose-600">${userName}</span></p>
-                    <p class="text-slate-600 dark:text-slate-400">Akun kasir akan dibekukan dan diarsipkan (Soft Delete). <b>Seluruh data transaksi & riwayat shift kasir masa lalu tetap 100% aman tersimpan.</b></p>
-                   </div>`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#e11d48',
-            cancelButtonColor: '#475569',
-            confirmButtonText: 'Ya, Arsipkan',
-            cancelButtonText: 'Batal',
-            reverseButtons: true,
-            background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
-            color: document.documentElement.classList.contains('dark') ? '#f8fafc' : '#0f172a'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                @this.call('delete', userId);
-            }
+            message: `Akun "${userName}" akan dibekukan dan diarsipkan. Seluruh data transaksi & riwayat shift tetap aman tersimpan.`,
+            confirmText: 'Ya, Arsipkan',
+            cancelText: 'Batal',
+            variant: 'danger'
         });
+        if (ok) @this.call('delete', userId);
     }
 
-    function confirmRestoreUser(userId, userName) {
-        Swal.fire({
+    async function confirmRestoreUser(userId, userName) {
+        const ok = await window.cemaraConfirm({
             title: 'Pulihkan Pengguna?',
-            text: "Akun '" + userName + "' akan dikembalikan ke daftar pengguna aktif.",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#059669',
-            cancelButtonColor: '#475569',
-            confirmButtonText: 'Ya, Pulihkan',
-            cancelButtonText: 'Batal',
-            reverseButtons: true,
-            background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
-            color: document.documentElement.classList.contains('dark') ? '#f8fafc' : '#0f172a'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                @this.call('restore', userId);
-            }
+            message: `Akun "${userName}" akan dikembalikan ke daftar pengguna aktif.`,
+            confirmText: 'Ya, Pulihkan',
+            cancelText: 'Batal',
+            variant: 'primary'
         });
+        if (ok) @this.call('restore', userId);
     }
 
-    function confirmForceDeleteUser(userId, userName) {
-        Swal.fire({
+    async function confirmForceDeleteUser(userId, userName) {
+        const ok = await window.cemaraConfirm({
             title: 'Hapus Permanen?',
-            text: "Akun '" + userName + "' akan dihapus selamanya. Pastikan akun ini belum pernah melakukan transaksi / membuka shift.",
-            icon: 'error',
-            showCancelButton: true,
-            confirmButtonColor: '#e11d48',
-            cancelButtonColor: '#475569',
-            confirmButtonText: 'Hapus Permanen',
-            cancelButtonText: 'Batal',
-            reverseButtons: true,
-            background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#fff',
-            color: document.documentElement.classList.contains('dark') ? '#f8fafc' : '#0f172a'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                @this.call('forceDelete', userId);
-            }
+            message: `Akun "${userName}" akan dihapus selamanya. Pastikan akun ini belum pernah mencatat transaksi atau shift.`,
+            confirmText: 'Hapus Permanen',
+            cancelText: 'Batal',
+            variant: 'danger'
         });
+        if (ok) @this.call('forceDelete', userId);
     }
 </script>
 @endpush

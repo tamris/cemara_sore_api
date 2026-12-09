@@ -381,15 +381,13 @@
                 </div>
             @endif
 
-            @if($transaction->tax > 0)
-                @php
-                    $taxNominal = ($transaction->tax <= 100) 
-                        ? ($transaction->subtotal * $transaction->tax / 100) 
-                        : $transaction->tax;
-                @endphp
+            @php
+                $receiptTaxLine = \App\Services\TaxService::formatReceiptLine($transaction, $setting ?? null);
+            @endphp
+            @if($receiptTaxLine)
                 <div class="row">
-                    <span>Pajak {{ $transaction->tax <= 100 ? '('.$transaction->tax.'%)' : '' }}</span>
-                    <span>+{{ number_format($taxNominal, 0, ',', '.') }}</span>
+                    <span>{{ $receiptTaxLine['label'] }}</span>
+                    <span>{{ $receiptTaxLine['prefix'] }}{{ number_format($receiptTaxLine['amount'], 0, ',', '.') }}</span>
                 </div>
             @endif
         </div>

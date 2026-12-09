@@ -10,7 +10,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 
 #[Layout('components.layouts.app')]
-#[Title('Pengaturan Struk & Toko - POS Cafe')]
+#[Title('Pengaturan Toko - Cemara Sore')]
 class SettingIndex extends Component
 {
     use WithFileUploads;
@@ -35,6 +35,13 @@ class SettingIndex extends Component
     public $point_exchange_rate = 1000;
     public $point_min_redeem = 5;
 
+    // Pengaturan Pajak (Tax)
+    public $tax_enabled = false;
+    public $tax_name = 'PB1';
+    public $tax_rate = 10;
+    public $tax_mode = 'exclude'; // exclude | include
+    public $show_tax_receipt = true;
+
     public function mount()
     {
         // Ambil data pertama (karena cuma ada 1 pengaturan)
@@ -55,6 +62,24 @@ class SettingIndex extends Component
             $this->point_spend_per_point = (int) ($setting->point_spend_per_point ?? 10000);
             $this->point_exchange_rate = (int) ($setting->point_exchange_rate ?? 1000);
             $this->point_min_redeem = (int) ($setting->point_min_redeem ?? 5);
+            $this->tax_enabled = (bool) ($setting->tax_enabled ?? false);
+            $this->tax_name = $setting->tax_name ?: 'PB1';
+            $rate = (float) ($setting->tax_rate ?? 10);
+            $this->tax_rate = abs($rate - round($rate)) < 0.001 ? (int) round($rate) : $rate;
+            $this->tax_mode = ($setting->tax_mode ?? 'exclude') === 'include' ? 'include' : 'exclude';
+            $this->show_tax_receipt = (bool) ($setting->show_tax_receipt ?? true);
+        }
+    }
+
+    public function setTaxRatePreset($rate)
+    {
+        $this->tax_rate = (float) $rate;
+    }
+
+    public function setTaxMode(string $mode)
+    {
+        if (in_array($mode, ['exclude', 'include'], true)) {
+            $this->tax_mode = $mode;
         }
     }
 
@@ -94,6 +119,9 @@ class SettingIndex extends Component
             'wifi_name' => 'nullable|string|max:255',
             'wifi_password' => 'nullable|string|max:255',
             'new_logo' => 'nullable|image|max:5120',
+            'tax_name' => 'nullable|string|max:50',
+            'tax_rate' => 'required|numeric|min:0|max:100',
+            'tax_mode' => 'required|in:exclude,include',
         ]);
 
         // Update data pertama, atau create kalau belum ada
@@ -113,6 +141,11 @@ class SettingIndex extends Component
             'point_spend_per_point' => max(1, (int) $this->point_spend_per_point),
             'point_exchange_rate' => max(1, (int) $this->point_exchange_rate),
             'point_min_redeem' => max(1, (int) $this->point_min_redeem),
+            'tax_enabled' => (bool) $this->tax_enabled,
+            'tax_name' => trim((string) $this->tax_name) ?: 'PB1',
+            'tax_rate' => max(0, min(100, (float) $this->tax_rate)),
+            'tax_mode' => $this->tax_mode === 'include' ? 'include' : 'exclude',
+            'show_tax_receipt' => (bool) $this->show_tax_receipt,
         ];
 
         // Handle upload logo baru

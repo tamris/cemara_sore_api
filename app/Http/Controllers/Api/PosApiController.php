@@ -900,9 +900,22 @@ class PosApiController extends Controller
                 $pointsDiscountAmount = (float) ($pointsRedeemed * $exchangeRate);
             }
 
-            $discountAmount = ($subtotal * $discountPercent) / 100;
-            $taxAmount = ($subtotal * $taxPercent) / 100;
-            $total = max(0, (float) $subtotal - $discountAmount - $pointsDiscountAmount + $taxAmount);
+            $discountAmount = round(($subtotal * $discountPercent) / 100);
+            $taxConfig = \App\Services\TaxService::getConfig($setting);
+            if ($taxConfig['enabled']) {
+                $taxCalc = \App\Services\TaxService::calculate((float) $subtotal, $discountAmount, $pointsDiscountAmount, $taxConfig);
+                $taxAmount = $taxCalc['tax_amount'];
+                $taxName = $taxAmount > 0 ? $taxCalc['name'] : null;
+                $taxRate = $taxCalc['rate'];
+                $taxMode = $taxCalc['mode'];
+                $total = $taxCalc['total'];
+            } else {
+                $taxAmount = round(($subtotal * $taxPercent) / 100);
+                $taxName = $taxAmount > 0 ? ($taxConfig['name'] ?: 'Pajak') : null;
+                $taxRate = $taxPercent;
+                $taxMode = 'exclude';
+                $total = max(0, (float) $subtotal - $discountAmount - $pointsDiscountAmount + $taxAmount);
+            }
 
             if ($paid < $total && $paymentMethod === 'cash') {
                 DB::rollBack();
@@ -948,6 +961,9 @@ class PosApiController extends Controller
                     'subtotal' => $subtotal,
                     'discount' => $discountAmount,
                     'tax' => $taxAmount,
+                    'tax_name' => $taxName,
+                    'tax_rate' => $taxRate,
+                    'tax_mode' => $taxMode,
                     'total' => $total,
                     'paid' => $paid,
                     'change' => $change,
@@ -977,6 +993,9 @@ class PosApiController extends Controller
                     'subtotal' => $subtotal,
                     'discount' => $discountAmount,
                     'tax' => $taxAmount,
+                    'tax_name' => $taxName,
+                    'tax_rate' => $taxRate,
+                    'tax_mode' => $taxMode,
                     'total' => $total,
                     'paid' => $paid,
                     'change' => $change,
@@ -1359,76 +1378,60 @@ class PosApiController extends Controller
 
 
 
-            $discountAmount = ($subtotal * $discountPercent) / 100;
-
-            $taxAmount = ($subtotal * $taxPercent) / 100;
-
-            $total = (float) $subtotal - $discountAmount + $taxAmount;
-
+            $discountAmount = round(($subtotal * $discountPercent) / 100);
+            $taxConfig = \App\Services\TaxService::getConfig();
+            if ($taxConfig['enabled']) {
+                $taxCalc = \App\Services\TaxService::calculate((float) $subtotal, $discountAmount, 0, $taxConfig);
+                $taxAmount = $taxCalc['tax_amount'];
+                $taxName = $taxAmount > 0 ? $taxCalc['name'] : null;
+                $taxRate = $taxCalc['rate'];
+                $taxMode = $taxCalc['mode'];
+                $total = $taxCalc['total'];
+            } else {
+                $taxAmount = round(($subtotal * $taxPercent) / 100);
+                $taxName = $taxAmount > 0 ? ($taxConfig['name'] ?: 'Pajak') : null;
+                $taxRate = $taxPercent;
+                $taxMode = 'exclude';
+                $total = max(0, (float) $subtotal - $discountAmount + $taxAmount);
+            }
             $shiftId = $activeShift?->id;
 
-
-
             if ($openBillId) {
-
                 $transaction = Transaction::find($openBillId);
-
                 if (!$transaction || $transaction->status !== 'pending') {
-
                     DB::rollBack();
-
                     return response()->json([
-
                         'success' => false,
-
                         'message' => 'Bill tidak ditemukan atau sudah selesai.',
-
                     ], 404);
-
                 }
 
-
-
                 $transaction->update([
-
                     'subtotal' => $subtotal,
-
                     'discount' => $discountAmount,
-
                     'tax' => $taxAmount,
-
+                    'tax_name' => $taxName,
+                    'tax_rate' => $taxRate,
+                    'tax_mode' => $taxMode,
                     'total' => $total,
-
                     'order_type' => $request->input('order_type', 'dine_in'),
-
                     'table_number' => $tableNumber,
-
                     'customer_name' => $customerName,
-
                     'status' => 'pending',
-
                     'payment_status' => 'unpaid',
-
                 ]);
 
-
-
                 $transaction->details()->delete();
-
             } else {
-
                 $transaction = Transaction::create([
-
                     'user_id' => $user->id,
-
                     'shift_id' => $shiftId,
-
                     'subtotal' => $subtotal,
-
                     'discount' => $discountAmount,
-
                     'tax' => $taxAmount,
-
+                    'tax_name' => $taxName,
+                    'tax_rate' => $taxRate,
+                    'tax_mode' => $taxMode,
                     'total' => $total,
 
                     'paid' => 0,

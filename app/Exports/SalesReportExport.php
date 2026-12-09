@@ -46,6 +46,10 @@ class SalesReportExport implements
             ->withSum('details', 'profit')
             ->whereBetween('created_at', [$start, $end])
             ->where('status', 'completed')
+            ->where(function ($q) {
+                $q->where('order_source', '!=', 'self_order')
+                  ->orWhere('payment_status', 'paid');
+            })
             ->latest();
 
         $this->totalRows = $query->count(); 
@@ -96,7 +100,7 @@ class SalesReportExport implements
             (float) $transaction->discount,
             (float) $transaction->tax,
             (float) $transaction->total,
-            (float) ($transaction->details_sum_profit ?? 0),
+            max(0, (float) ($transaction->details_sum_profit ?? 0) - (float) ($transaction->discount ?? 0) - (float) ($transaction->points_discount_amount ?? 0) - (($transaction->tax_mode === 'include') ? (float) ($transaction->tax ?? 0) : 0)),
             ucfirst($transaction->payment_method),
         ];
     }

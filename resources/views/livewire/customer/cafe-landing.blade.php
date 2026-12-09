@@ -381,7 +381,7 @@
                             <div>
                                 <span class="text-[9.5px] font-heading uppercase tracking-[0.2em] text-[#D8CBB7]/70 block">Harga</span>
                                 <span class="font-heading font-black text-2xl text-white">
-                                    Rp {{ number_format($leadSig->price, 0, ',', '.') }}
+                                    Rp {{ number_format(\App\Services\TaxService::applyDisplayPrice((float) $leadSig->price, $taxConfig), 0, ',', '.') }}
                                 </span>
                             </div>
                             @if($selfOrderEnabled)
@@ -431,7 +431,7 @@
                                         @endif
 
                                         <div class="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#091E0C]/85 backdrop-blur-md border border-[#D8CBB7]/25 text-white font-heading font-bold text-xs">
-                                            Rp {{ number_format($sig->price, 0, ',', '.') }}
+                                            Rp {{ number_format(\App\Services\TaxService::applyDisplayPrice((float) $sig->price, $taxConfig), 0, ',', '.') }}
                                         </div>
                                     </div>
 
@@ -582,7 +582,7 @@
                                         </h3>
                                         <span class="menu-leader hidden sm:block"></span>
                                         <span class="font-heading font-black text-sm sm:text-base text-[#102F15] shrink-0 ml-auto sm:ml-0">
-                                            Rp {{ number_format($product->price, 0, ',', '.') }}
+                                            Rp {{ number_format(\App\Services\TaxService::applyDisplayPrice((float) $product->price, $taxConfig), 0, ',', '.') }}
                                         </span>
                                     </div>
 
@@ -1008,7 +1008,7 @@
                             </span>
                         </div>
                         <span class="font-heading font-black text-lg text-[#102F15] shrink-0">
-                            Rp {{ number_format($previewProduct->price, 0, ',', '.') }}
+                            Rp {{ number_format(\App\Services\TaxService::applyDisplayPrice((float) $previewProduct->price, $taxConfig), 0, ',', '.') }}
                         </span>
                     </div>
 

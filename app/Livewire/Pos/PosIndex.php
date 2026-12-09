@@ -10,12 +10,13 @@ use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\CashierShift;
 use App\Models\Setting;
+use App\Services\TaxService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 
 #[Layout('components.layouts.app')]
-#[Title('POS Kasir - POS Cafe')]
+#[Title('Kasir POS - Cemara Sore')]
 class PosIndex extends Component
 {
     public $products = [];
@@ -25,6 +26,10 @@ class PosIndex extends Component
     public $subtotal = 0;
     public $discount = 0;
     public $tax = 0;
+    public $taxEnabled = false;
+    public $taxName = 'PB1';
+    public $taxMode = 'exclude';
+    public $taxAmount = 0;
     public $total = 0;
     public $paymentMethod = 'cash';
     public $paid = 0;
@@ -101,8 +106,25 @@ class PosIndex extends Component
         return in_array(auth()->user()?->role, ['kasir', 'cashier']);
     }
 
+    public function loadTaxConfig(): array
+    {
+        $config = TaxService::getConfig();
+        $this->taxEnabled = $config['enabled'];
+        $this->taxName = $config['name'];
+        $this->taxMode = $config['mode'];
+        $this->tax = $config['enabled'] ? $config['rate'] : 0;
+
+        return $config;
+    }
+
     public function mount()
     {
+        if (auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true)) {
+            session()->flash('info', 'Halaman Kasir (POS) khusus untuk akun Kasir.');
+            return $this->redirectRoute('dashboard', navigate: true);
+        }
+
+        $this->loadTaxConfig();
         $this->loadProducts();
         $this->checkActiveShift();
 
@@ -428,16 +450,17 @@ class PosIndex extends Component
             $this->cart[$existingIndex]['quantity']++;
             $this->cart[$existingIndex]['subtotal'] = $this->cart[$existingIndex]['quantity'] * $this->cart[$existingIndex]['price'];
         } else {
+            $sellingPrice = TaxService::applyDisplayPrice((float) $product->price, $this->loadTaxConfig());
             $this->cart[] = [
                 'id' => $product->id,
                 'name' => $product->name,
                 'category_name' => $product->category->name ?? '',
-                'base_price' => (float) $product->price,
+                'base_price' => $sellingPrice,
                 'base_harga_beli' => (float) ($product->harga_beli ?? 0),
-                'price' => (float) $product->price,
+                'price' => $sellingPrice,
                 'harga_beli' => (float) ($product->harga_beli ?? 0),
                 'quantity' => 1,
-                'subtotal' => (float) $product->price,
+                'subtotal' => $sellingPrice,
                 'sugar_level' => 'Normal',
                 'ice_level' => 'Normal',
                 'custom_notes' => '',
@@ -649,7 +672,8 @@ class PosIndex extends Component
         $this->cart = [];
         $this->subtotal = 0;
         $this->discount = 0;
-        $this->tax = 0;
+        $this->taxAmount = 0;
+        $this->loadTaxConfig();
         $this->total = 0;
         $this->paid = 0;
         $this->change = 0;
@@ -679,10 +703,8 @@ class PosIndex extends Component
     public function calculateTotal()
     {
         $this->subtotal = array_sum(array_column($this->cart, 'subtotal'));
-        $discountPercent = is_numeric($this->discount) ? (float) $this->discount : 0;
-        $taxPercent = is_numeric($this->tax) ? (float) $this->tax : 0;
-        $discountAmount = ($this->subtotal * $discountPercent) / 100;
-        $taxAmount = ($this->subtotal * $taxPercent) / 100;
+        $discountPercent = is_numeric($this->discount) ? max(0, min(100, (float) $this->discount)) : 0;
+        $discountAmount = round(($this->subtotal * $discountPercent) / 100);
 
         // Poin Diskon (Loyalty)
         if ($this->usePoints && $this->customerId && $this->customerPointsBalance > 0) {
@@ -697,7 +719,17 @@ class PosIndex extends Component
             $this->pointsDiscountAmount = 0;
         }
 
-        $this->total = max(0, (float) $this->subtotal - $discountAmount - $this->pointsDiscountAmount + $taxAmount);
+        // Pajak otomatis mengikuti Pengaturan Toko (Exclude atau Include)
+        $taxConfig = $this->loadTaxConfig();
+        $taxCalc = TaxService::calculate(
+            (float) $this->subtotal,
+            (float) $discountAmount,
+            (float) $this->pointsDiscountAmount,
+            $taxConfig
+        );
+
+        $this->taxAmount = $taxCalc['tax_amount'];
+        $this->total = $taxCalc['total'];
 
         // Preview Poin yang didapatkan dari subtotal belanja
         $this->pointsToEarn = \App\Services\LoyaltyService::calculateEarnedPoints((float) $this->subtotal);
@@ -933,11 +965,14 @@ class PosIndex extends Component
 
         DB::beginTransaction();
         try {
-            $discountPercent = (float) $this->discount;
-            $taxPercent = (float) $this->tax;
-            $finalDiscountAmount = ($this->subtotal * $discountPercent) / 100;
-            $finalTaxAmount = ($this->subtotal * $taxPercent) / 100;
-            $total = (float) $this->total;
+            $discountPercent = max(0, min(100, (float) $this->discount));
+            $finalDiscountAmount = round(($this->subtotal * $discountPercent) / 100);
+            $taxCalc = TaxService::calculate((float) $this->subtotal, $finalDiscountAmount, 0, $this->loadTaxConfig());
+            $finalTaxAmount = $taxCalc['tax_amount'];
+            $finalTaxName = $finalTaxAmount > 0 ? $taxCalc['name'] : null;
+            $finalTaxRate = $taxCalc['rate'];
+            $finalTaxMode = $taxCalc['mode'];
+            $total = (float) $taxCalc['total'];
 
             if ($this->currentOpenBillId) {
                 // Update Open Bill yang sedang aktif/diedit
@@ -952,6 +987,9 @@ class PosIndex extends Component
                     'subtotal' => (float) $this->subtotal,
                     'discount' => $finalDiscountAmount,
                     'tax' => $finalTaxAmount,
+                    'tax_name' => $finalTaxName,
+                    'tax_rate' => $finalTaxRate,
+                    'tax_mode' => $finalTaxMode,
                     'total' => $total,
                     'order_type' => $this->orderType,
                     'table_number' => $this->orderType === 'dine_in' ? ($this->tableNumber ?: null) : null,
@@ -972,6 +1010,9 @@ class PosIndex extends Component
                     'subtotal' => (float) $this->subtotal,
                     'discount' => $finalDiscountAmount,
                     'tax' => $finalTaxAmount,
+                    'tax_name' => $finalTaxName,
+                    'tax_rate' => $finalTaxRate,
+                    'tax_mode' => $finalTaxMode,
                     'total' => $total,
                     'paid' => 0,
                     'change' => 0,
@@ -1056,7 +1097,7 @@ class PosIndex extends Component
         }
 
         $this->discount = ($transaction->subtotal > 0 && $transaction->discount > 0) ? round(($transaction->discount / $transaction->subtotal) * 100) : 0;
-        $this->tax = ($transaction->subtotal > 0 && $transaction->tax > 0) ? round(($transaction->tax / $transaction->subtotal) * 100) : 0;
+        $this->loadTaxConfig();
 
         $this->cart = [];
         foreach ($transaction->details as $d) {
@@ -1130,10 +1171,8 @@ class PosIndex extends Component
 
         DB::beginTransaction();
         try {
-            $discountPercent = (float) $this->discount;
-            $taxPercent = (float) $this->tax;
-            $finalDiscountAmount = ($this->subtotal * $discountPercent) / 100;
-            $finalTaxAmount = ($this->subtotal * $taxPercent) / 100;
+            $discountPercent = max(0, min(100, (float) $this->discount));
+            $finalDiscountAmount = round(($this->subtotal * $discountPercent) / 100);
 
             $shiftId = $this->activeShift?->id;
             $isFromOpenBill = !empty($this->currentOpenBillId);
@@ -1167,6 +1206,21 @@ class PosIndex extends Component
                 }
             }
 
+            // Pajak otomatis dari Pengaturan Toko
+            $taxCalc = TaxService::calculate((float) $this->subtotal, $finalDiscountAmount, $pointsDiscountAmount, $this->loadTaxConfig());
+            $finalTaxAmount = $taxCalc['tax_amount'];
+            $finalTaxName = $finalTaxAmount > 0 ? $taxCalc['name'] : null;
+            $finalTaxRate = $taxCalc['rate'];
+            $finalTaxMode = $taxCalc['mode'];
+            $total = (float) $taxCalc['total'];
+            $change = $this->paymentMethod === 'cash' ? max(0, $paid - $total) : 0;
+
+            if ($paid < $total) {
+                DB::rollBack();
+                $this->notify('error', 'Jumlah pembayaran kurang dari total tagihan terbaru.');
+                return;
+            }
+
             if ($this->currentOpenBillId) {
                 // Selesaikan Open Bill yang sudah ada
                 $transaction = Transaction::find($this->currentOpenBillId);
@@ -1176,9 +1230,12 @@ class PosIndex extends Component
                         'subtotal' => (float) $this->subtotal,
                         'discount' => $finalDiscountAmount,
                         'tax' => $finalTaxAmount,
+                        'tax_name' => $finalTaxName,
+                        'tax_rate' => $finalTaxRate,
+                        'tax_mode' => $finalTaxMode,
                         'total' => $total,
                         'paid' => $paid,
-                        'change' => (float) $this->change,
+                        'change' => $change,
                         'payment_method' => $this->paymentMethod,
                         'order_type' => $this->orderType,
                         'table_number' => $this->orderType === 'dine_in' ? ($this->tableNumber ?: null) : null,
@@ -1202,9 +1259,12 @@ class PosIndex extends Component
                         'subtotal' => (float) $this->subtotal,
                         'discount' => $finalDiscountAmount,
                         'tax' => $finalTaxAmount,
+                        'tax_name' => $finalTaxName,
+                        'tax_rate' => $finalTaxRate,
+                        'tax_mode' => $finalTaxMode,
                         'total' => $total,
                         'paid' => $paid,
-                        'change' => (float) $this->change,
+                        'change' => $change,
                         'payment_method' => $this->paymentMethod,
                         'order_type' => $this->orderType,
                         'table_number' => $this->orderType === 'dine_in' ? ($this->tableNumber ?: null) : null,
@@ -1227,9 +1287,12 @@ class PosIndex extends Component
                     'subtotal' => (float) $this->subtotal,
                     'discount' => $finalDiscountAmount,
                     'tax' => $finalTaxAmount,
+                    'tax_name' => $finalTaxName,
+                    'tax_rate' => $finalTaxRate,
+                    'tax_mode' => $finalTaxMode,
                     'total' => $total,
                     'paid' => $paid,
-                    'change' => (float) $this->change,
+                    'change' => $change,
                     'payment_method' => $this->paymentMethod,
                     'order_type' => $this->orderType,
                     'table_number' => $this->orderType === 'dine_in' ? ($this->tableNumber ?: null) : null,

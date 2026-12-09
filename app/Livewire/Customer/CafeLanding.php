@@ -288,6 +288,7 @@ class CafeLanding extends Component
 
         return view('livewire.customer.cafe-landing', [
             'setting' => $setting,
+            'taxConfig' => \App\Services\TaxService::getConfig($setting),
             'isStoreOpen' => $isStoreOpen,
             'isOnlineOrderActive' => $isOnlineOrderActive,
             'selfOrderEnabled' => (bool) config('app.self_order_enabled', false),

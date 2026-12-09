@@ -32,6 +32,11 @@ class Setting extends Model
         'point_spend_per_point',
         'point_exchange_rate',
         'point_min_redeem',
+        'tax_enabled',
+        'tax_name',
+        'tax_rate',
+        'tax_mode',
+        'show_tax_receipt',
     ];
 
     protected $casts = [
@@ -46,5 +51,8 @@ class Setting extends Model
         'point_spend_per_point' => 'integer',
         'point_exchange_rate' => 'integer',
         'point_min_redeem' => 'integer',
+        'tax_enabled' => 'boolean',
+        'tax_rate' => 'decimal:2',
+        'show_tax_receipt' => 'boolean',
     ];
 }

@@ -5,13 +5,14 @@ namespace App\Livewire\Hpp;
 use Livewire\Component;
 use App\Models\Product;
 use App\Models\Category;
+use App\Services\HppUnitService;
 use Livewire\WithPagination;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Computed;
 
 #[Layout('components.layouts.app')]
-#[Title('Manajemen HPP & Margin - POS Cafe')]
+#[Title('HPP & Margin - Cemara Sore')]
 class HppIndex extends Component
 {
     use WithPagination;
@@ -89,6 +90,36 @@ class HppIndex extends Component
         if ($property === 'price') {
             $this->syncSelectedTier();
             return;
+        }
+
+        // Smart 2-Way Unit Auto-Sync & Live Recalculation pada Komponen Bahan Baku
+        if (preg_match('/^bahan_baku\.(\d+)\.(.+)$/', $property, $matches)) {
+            $idx = (int) $matches[1];
+            $field = $matches[2];
+
+            if (isset($this->bahan_baku[$idx])) {
+                if ($field === 'satuan_beli') {
+                    $buyUnit = HppUnitService::normalizeUnit($this->bahan_baku[$idx]['satuan_beli'] ?? 'kg');
+                    $this->bahan_baku[$idx]['satuan_beli'] = $buyUnit;
+                    $recommended = HppUnitService::recommendedTakaranForBuyUnit($buyUnit);
+                    if ($recommended !== null && ($this->bahan_baku[$idx]['satuan_takaran'] ?? '') !== $recommended) {
+                        $this->bahan_baku[$idx]['satuan_takaran'] = $recommended;
+                    }
+                } elseif ($field === 'satuan_takaran') {
+                    $takaranUnit = HppUnitService::normalizeUnit($this->bahan_baku[$idx]['satuan_takaran'] ?? 'gram');
+                    $this->bahan_baku[$idx]['satuan_takaran'] = $takaranUnit;
+                    $buyUnit = $this->bahan_baku[$idx]['satuan_beli'] ?? 'kg';
+                    $eval = HppUnitService::evaluate($takaranUnit, $buyUnit);
+                    if (!$eval['compatible']) {
+                        $this->bahan_baku[$idx]['satuan_beli'] = HppUnitService::recommendedBuyUnitForTakaran($takaranUnit);
+                    }
+                }
+
+                if (in_array($field, ['takaran', 'satuan_takaran', 'harga_beli', 'jumlah_beli', 'satuan_beli'], true)) {
+                    $this->calculateSubtotal($idx);
+                    return;
+                }
+            }
         }
 
         if (
@@ -200,14 +231,18 @@ class HppIndex extends Component
                 if ($product->ingredients->count() > 0) {
                     $this->bahan_baku = [];
                     foreach ($product->ingredients as $ing) {
+                        $unit = HppUnitService::normalizeUnit($ing->unit);
+                        $buyUnit = HppUnitService::normalizeUnit($ing->buy_unit);
+                        $eval = HppUnitService::evaluate($unit, $buyUnit);
                         $this->bahan_baku[] = [
                             'nama' => $ing->name,
                             'takaran' => ((float) $ing->amount > 0) ? (float) $ing->amount : '',
-                            'satuan_takaran' => $ing->unit,
+                            'satuan_takaran' => $unit,
                             'harga_beli' => ((float) $ing->buy_price > 0) ? (float) $ing->buy_price : '',
                             'jumlah_beli' => ((float) $ing->buy_amount > 0) ? (float) $ing->buy_amount : 1,
-                            'satuan_beli' => $ing->buy_unit,
-                            'subtotal' => (float) $ing->subtotal,
+                            'satuan_beli' => $buyUnit,
+                            'subtotal' => $eval['compatible'] ? (float) $ing->subtotal : 0,
+                            'unit_warning' => $eval['warning'],
                         ];
                     }
                     $this->syncSelectedTier();
@@ -306,8 +341,28 @@ class HppIndex extends Component
             'harga_beli' => '',
             'jumlah_beli' => 1,
             'satuan_beli' => 'kg',
-            'subtotal' => 0
+            'subtotal' => 0,
+            'unit_warning' => null,
         ];
+    }
+
+    public function fixIngredientUnit($index)
+    {
+        if (!isset($this->bahan_baku[$index])) return;
+
+        $row = $this->bahan_baku[$index];
+        $eval = HppUnitService::evaluate(
+            $row['satuan_takaran'] ?? 'gram',
+            $row['satuan_beli'] ?? 'kg'
+        );
+
+        if (!$eval['compatible'] && !empty($eval['warning'])) {
+            $fixField = $eval['warning']['fix_field'];
+            $fixValue = $eval['warning']['fix_value'];
+            $this->bahan_baku[$index][$fixField] = $fixValue;
+        }
+
+        $this->calculateSubtotal($index);
     }
 
     public function removeIngredientRow($index)
@@ -323,21 +378,22 @@ class HppIndex extends Component
 
         $row = $this->bahan_baku[$index];
         $amount = !empty($row['takaran']) ? (float) $row['takaran'] : 0;
-        $unit = $row['satuan_takaran'] ?? 'gram';
+        $unit = HppUnitService::normalizeUnit($row['satuan_takaran'] ?? 'gram');
         $buyPrice = !empty($row['harga_beli']) ? (float) $row['harga_beli'] : 0;
         $buyAmount = !empty($row['jumlah_beli']) ? (float) $row['jumlah_beli'] : 1;
-        $buyUnit = $row['satuan_beli'] ?? 'kg';
+        $buyUnit = HppUnitService::normalizeUnit($row['satuan_beli'] ?? 'kg');
+
+        $eval = HppUnitService::evaluate($unit, $buyUnit);
+        $this->bahan_baku[$index]['unit_warning'] = $eval['warning'];
+
+        if (!$eval['compatible']) {
+            $this->bahan_baku[$index]['subtotal'] = 0;
+            $this->updatePriceFromSelectedTier();
+            return;
+        }
 
         $pricePerBuyUnit = $buyAmount > 0 ? $buyPrice / $buyAmount : 0;
-        
-        $multiplier = 1;
-        // Standardize conversions for cafe ingredients
-        if ($unit == 'gram' && $buyUnit == 'kg') $multiplier = 0.001;
-        if ($unit == 'ml' && $buyUnit == 'liter') $multiplier = 0.001;
-        if ($unit == 'kg' && $buyUnit == 'gram') $multiplier = 1000;
-        if ($unit == 'liter' && $buyUnit == 'ml') $multiplier = 1000;
-        
-        $subtotal = $amount * $multiplier * $pricePerBuyUnit;
+        $subtotal = round($amount * $eval['multiplier'] * $pricePerBuyUnit, 2);
         $this->bahan_baku[$index]['subtotal'] = $subtotal;
         $this->updatePriceFromSelectedTier();
     }
@@ -393,9 +449,12 @@ class HppIndex extends Component
             if (is_array($data) && count($data) > 0) {
                 $this->bahan_baku = [];
                 foreach ($data as $idx => $item) {
+                    $item = HppUnitService::normalizeAiRow(is_array($item) ? $item : []);
                     $item['subtotal'] = 0;
+                    $item['unit_warning'] = null;
                     $item['takaran'] = !empty($item['takaran']) ? $item['takaran'] : '';
                     $item['harga_beli'] = !empty($item['harga_beli']) ? $item['harga_beli'] : '';
+                    $item['jumlah_beli'] = !empty($item['jumlah_beli']) ? $item['jumlah_beli'] : 1;
                     $this->bahan_baku[] = $item;
                     $this->calculateSubtotal(count($this->bahan_baku) - 1);
                 }
@@ -550,6 +609,26 @@ class HppIndex extends Component
             'bahan_baku.required' => 'Komponen bahan baku minimal 1 item.',
             'bahan_baku.*.nama.required' => 'Nama bahan baku tidak boleh kosong.'
         ]);
+
+        // Cek apakah ada baris bahan dengan satuan takaran & beli tidak cocok
+        $mismatchedNames = [];
+        foreach ($this->bahan_baku as $i => $row) {
+            if (empty(trim((string) ($row['nama'] ?? '')))) {
+                continue;
+            }
+            $eval = HppUnitService::evaluate(
+                $row['satuan_takaran'] ?? 'gram',
+                $row['satuan_beli'] ?? 'kg'
+            );
+            $this->bahan_baku[$i]['unit_warning'] = $eval['warning'];
+            if (!$eval['compatible']) {
+                $mismatchedNames[] = $row['nama'];
+            }
+        }
+        if (!empty($mismatchedNames)) {
+            $this->notify('warning', 'Satuan belum cocok pada: ' . implode(', ', $mismatchedNames) . '. Klik tombol penyesuaian satuan sebelum menyimpan.');
+            return;
+        }
 
         $hppData = $this->hppCalculation();
         $totalHpp = (float) $hppData['simulatedHpp'];
