@@ -320,8 +320,20 @@
                             <p class="text-xs text-stone-500 dark:text-stone-400">Rincian takaran per porsi dan harga beli bahan dari supplier</p>
                         </div>
 
-                        <div class="rounded-xl border border-stone-200/80 dark:border-white/10 overflow-hidden bg-stone-50/50 dark:bg-white/[0.02]">
-                            <div class="hidden md:grid grid-cols-12 gap-3 px-4 py-2.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider border-b border-stone-200/80 dark:border-white/10 bg-stone-100/70 dark:bg-white/[0.03]">
+                        @php
+                            $masterCatalogJson = isset($masterIngredients)
+                                ? $masterIngredients->map(fn ($m) => [
+                                    'id' => $m->id,
+                                    'name' => $m->name,
+                                    'category' => $m->category ?: 'Lainnya',
+                                    'stock_label' => number_format((float) $m->stock, fmod((float) $m->stock, 1) == 0 ? 0 : 1, ',', '.') . ' ' . $m->unit,
+                                    'price_label' => 'Rp ' . number_format((float) $m->buy_price, 0, ',', '.') . '/' . rtrim(rtrim(number_format((float) ($m->buy_amount ?: 1), 2, ',', '.'), '0'), ',') . ' ' . $m->buy_unit,
+                                ])->values()->all()
+                                : [];
+                        @endphp
+                        <div class="rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/50 dark:bg-white/[0.02]"
+                             x-data="{ masterList: @js($masterCatalogJson) }">
+                            <div class="hidden md:grid grid-cols-12 gap-3 px-4 py-2.5 text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider border-b border-stone-200/80 dark:border-white/10 bg-stone-100/70 dark:bg-white/[0.03] rounded-t-xl">
                                 <div class="col-span-3">Nama Bahan</div>
                                 <div class="col-span-3">Takaran / Porsi</div>
                                 <div class="col-span-4">Harga Beli Supplier</div>
@@ -363,24 +375,90 @@
                                          }
                                      }">
 
-                                    {{-- Nama Bahan --}}
-                                    <div class="md:col-span-3 pr-8 md:pr-0">
+                                    {{-- Nama Bahan (Single-Line Precision Combobox terhubung ke Master Stok) --}}
+                                    <div class="md:col-span-3 pr-8 md:pr-0"
+                                         x-data="{
+                                             open: false,
+                                             q: @entangle('bahan_baku.' . $index . '.nama'),
+                                             get filtered() {
+                                                 const needle = String(this.q || '').trim().toLowerCase();
+                                                 if (!needle) return this.masterList.slice(0, 14);
+                                                 return this.masterList.filter(m =>
+                                                     m.name.toLowerCase().includes(needle) ||
+                                                     m.category.toLowerCase().includes(needle)
+                                                 ).slice(0, 14);
+                                             },
+                                             pick(item) {
+                                                 this.q = item.name;
+                                                 this.open = false;
+                                                 $wire.selectMasterIngredient({{ $index }}, item.id);
+                                             }
+                                         }"
+                                         @click.outside="open = false">
                                         <label class="block md:hidden text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Nama Bahan</label>
-                                        <input type="text" wire:model.live="bahan_baku.{{ $index }}.nama"
-                                            placeholder="Contoh: Biji Kopi, Susu UHT"
-                                            class="w-full px-3 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                        <div class="relative">
+                                            <input type="text"
+                                                x-model="q"
+                                                @focus="open = true"
+                                                @input="open = true"
+                                                @keydown.escape="open = false"
+                                                placeholder="Ketik / pilih bahan stok..."
+                                                class="w-full h-[38px] pl-3 {{ !empty($bahan['ingredient_id']) ? 'pr-11' : 'pr-8' }} text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+
+                                            <div class="absolute inset-y-0 right-1.5 flex items-center gap-1">
+                                                @if(!empty($bahan['ingredient_id']))
+                                                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Terhubung ke Master Stok Bahan Baku"></span>
+                                                @endif
+                                                <button type="button"
+                                                    @click="open = !open"
+                                                    tabindex="-1"
+                                                    title="Pilih dari Master Bahan Baku"
+                                                    aria-label="Pilih dari Master Bahan Baku"
+                                                    class="p-1 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors cursor-pointer">
+                                                    <svg class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                                    </svg>
+                                                </button>
+                                            </div>
+
+                                            <div x-show="open && masterList.length > 0"
+                                                 x-transition.origin.top.duration.120ms
+                                                 x-cloak
+                                                 class="absolute left-0 top-full mt-1.5 w-full min-w-[260px] z-40 bg-white dark:bg-[#151B19] rounded-xl border border-stone-200 dark:border-white/10 shadow-xl overflow-hidden">
+                                                <div class="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400 bg-stone-50/80 dark:bg-white/[0.03] border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
+                                                    <span>Master Bahan Baku</span>
+                                                    <span class="normal-case font-normal text-stone-400">Klik untuk isi otomatis</span>
+                                                </div>
+                                                <div class="max-h-52 overflow-y-auto divide-y divide-stone-100 dark:divide-white/[0.05]">
+                                                    <template x-for="item in filtered" :key="item.id">
+                                                        <button type="button"
+                                                            @mousedown.prevent="pick(item)"
+                                                            class="w-full px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-white/[0.05] transition-colors flex items-center justify-between gap-2 cursor-pointer">
+                                                            <div class="min-w-0">
+                                                                <div class="text-xs font-medium text-stone-900 dark:text-stone-100 truncate" x-text="item.name"></div>
+                                                                <div class="text-[10px] text-stone-400 truncate" x-text="item.category + ' · ' + item.price_label"></div>
+                                                            </div>
+                                                            <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-stone-100 dark:bg-white/[0.07] text-stone-600 dark:text-stone-300 tabular-nums shrink-0" x-text="item.stock_label"></span>
+                                                        </button>
+                                                    </template>
+                                                    <div x-show="filtered.length === 0" class="px-3 py-2.5 text-[11px] text-stone-400">
+                                                        Bahan baru — akan otomatis masuk Master Stok saat resep disimpan.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     {{-- Takaran Resep --}}
                                     <div class="md:col-span-3">
                                         <label class="block md:hidden text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">Takaran / Porsi</label>
-                                        <div class="flex gap-1.5">
+                                        <div class="flex items-center gap-1.5">
                                             <input type="number" step="any" wire:model.live.debounce.400ms="bahan_baku.{{ $index }}.takaran" wire:change="calculateSubtotal({{ $index }})"
                                                 placeholder="0"
-                                                class="w-5/12 px-2.5 py-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                                class="w-5/12 h-[38px] px-2.5 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
                                             <div class="relative w-7/12">
                                                 <select wire:model.live="bahan_baku.{{ $index }}.satuan_takaran"
-                                                    class="appearance-none w-full px-2.5 py-2 pr-6 text-xs font-medium border rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer focus:outline-none {{ $unitWarning ? 'border-amber-400 dark:border-amber-500/70' : 'border-stone-200 dark:border-white/10 focus:border-[#102F15] dark:focus:border-[#D8CBB7]' }}">
+                                                    class="appearance-none w-full h-[38px] px-2.5 pr-7 text-xs sm:text-sm font-medium border rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer focus:outline-none {{ $unitWarning ? 'border-amber-400 dark:border-amber-500/70' : 'border-stone-200 dark:border-white/10 focus:border-[#102F15] dark:focus:border-[#D8CBB7]' }}">
                                                     <option value="gram">Gram (gr)</option>
                                                     <option value="ml">Mililiter (ml)</option>
                                                     <option value="pcs">Pcs / Butir</option>
@@ -402,15 +480,15 @@
                                                     @input="formatRupiah($event.target.value)"
                                                     @change="$wire.calculateSubtotal({{ $index }})"
                                                     placeholder="0"
-                                                    class="w-full pl-8 pr-2 py-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                                    class="w-full h-[38px] pl-8 pr-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
                                             </div>
                                             <span class="text-xs text-stone-400 shrink-0">/</span>
                                             <input type="number" step="any" wire:model.live.debounce.400ms="bahan_baku.{{ $index }}.jumlah_beli" wire:change="calculateSubtotal({{ $index }})"
                                                 placeholder="1"
-                                                class="w-[4.5rem] shrink-0 px-2 py-2 text-xs sm:text-sm font-semibold text-center tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
-                                            <div class="relative w-[5.25rem] shrink-0">
+                                                class="w-[4.5rem] h-[38px] shrink-0 px-2 text-xs sm:text-sm font-semibold text-center tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                            <div class="relative w-[5.5rem] shrink-0">
                                                 <select wire:model.live="bahan_baku.{{ $index }}.satuan_beli"
-                                                    class="appearance-none w-full px-2.5 py-2 pr-6 text-xs font-medium border rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer focus:outline-none {{ $unitWarning ? 'border-amber-400 dark:border-amber-500/70' : 'border-stone-200 dark:border-white/10 focus:border-[#102F15] dark:focus:border-[#D8CBB7]' }}">
+                                                    class="appearance-none w-full h-[38px] px-2.5 pr-7 text-xs sm:text-sm font-medium border rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer focus:outline-none {{ $unitWarning ? 'border-amber-400 dark:border-amber-500/70' : 'border-stone-200 dark:border-white/10 focus:border-[#102F15] dark:focus:border-[#D8CBB7]' }}">
                                                     <option value="kg">Kg</option>
                                                     <option value="gram">Gram</option>
                                                     <option value="liter">Liter</option>
@@ -421,7 +499,7 @@
                                                         <option value="{{ $bahan['satuan_beli'] }}">{{ ucfirst($bahan['satuan_beli']) }}</option>
                                                     @endif
                                                 </select>
-                                                <svg class="w-3 h-3 text-stone-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                                                <svg class="w-3.5 h-3.5 text-stone-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
                                             </div>
                                         </div>
                                     </div>
@@ -442,7 +520,7 @@
 
                                     {{-- Tombol Hapus --}}
                                     <button type="button" wire:click="removeIngredientRow({{ $index }})"
-                                        class="absolute right-3 top-3.5 md:top-5 p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                                        class="absolute right-3 top-3.5 md:top-[1.2rem] p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                                         title="Hapus Bahan" aria-label="Hapus Bahan">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -474,7 +552,7 @@
                             </div>
                             @endif
 
-                            <div class="p-3 bg-white dark:bg-[#141A18] border-t border-stone-200/80 dark:border-white/10">
+                            <div class="p-3 bg-white dark:bg-[#141A18] border-t border-stone-200/80 dark:border-white/10 rounded-b-xl">
                                 <button type="button" wire:click="addIngredientRow"
                                     class="w-full py-2 border border-dashed border-stone-300 dark:border-white/15 rounded-lg text-stone-700 dark:text-stone-300 font-semibold text-xs hover:bg-stone-50 dark:hover:bg-white/[0.03] hover:border-[#102F15] dark:hover:border-[#D8CBB7] transition-colors inline-flex justify-center items-center gap-1.5 cursor-pointer">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

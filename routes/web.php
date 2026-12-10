@@ -82,6 +82,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/products', ProductIndex::class)->name('products.index');
         Route::get('/categories', CategoryIndex::class)->name('categories.index');
         Route::get('/addons', AddonIndex::class)->name('addons.index');
+        Route::get('/ingredients', \App\Livewire\Ingredients\IngredientIndex::class)->name('ingredients.index');
         Route::get('/stock-management', StockIndex::class)->name('stock-management.index');
         Route::get('/hpp-management', \App\Livewire\Hpp\HppIndex::class)->name('hpp.index');
         Route::get('/reports', ReportIndex::class)->name('reports.index');

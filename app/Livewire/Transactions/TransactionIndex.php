@@ -197,6 +197,9 @@ class TransactionIndex extends Component
 
             \DB::commit();
 
+            // Kembalikan stok bahan baku otomatis jika transaksi sebelumnya sudah memotong stok
+            app(\App\Services\IngredientService::class)->returnStockForVoidTransaction($transaction);
+
             // Kirim notifikasi void ke Telegram
             $freshTx = $transaction->fresh(['details.product', 'user', 'shift', 'cancelledBy']);
             if ($freshTx) {

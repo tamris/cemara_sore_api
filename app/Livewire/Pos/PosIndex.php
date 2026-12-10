@@ -1348,6 +1348,9 @@ class PosIndex extends Component
 
             DB::commit();
 
+            // Potong stok bahan baku otomatis sesuai resep HPP (non-blocking & idempotent)
+            app(\App\Services\IngredientService::class)->deductStockForTransaction($transaction);
+
             if ($this->activeShift) {
                 $this->activeShift->recalculateTotals();
             }

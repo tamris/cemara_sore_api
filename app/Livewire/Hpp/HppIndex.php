@@ -5,7 +5,9 @@ namespace App\Livewire\Hpp;
 use Livewire\Component;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\Ingredient;
 use App\Services\HppUnitService;
+use App\Services\IngredientService;
 use Livewire\WithPagination;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -98,7 +100,12 @@ class HppIndex extends Component
             $field = $matches[2];
 
             if (isset($this->bahan_baku[$idx])) {
-                if ($field === 'satuan_beli') {
+                if ($field === 'nama' && !empty($this->bahan_baku[$idx]['ingredient_id'])) {
+                    $linked = Ingredient::find($this->bahan_baku[$idx]['ingredient_id']);
+                    if (!$linked || strtolower(trim((string) $this->bahan_baku[$idx]['nama'])) !== strtolower(trim($linked->name))) {
+                        $this->bahan_baku[$idx]['ingredient_id'] = null;
+                    }
+                } elseif ($field === 'satuan_beli') {
                     $buyUnit = HppUnitService::normalizeUnit($this->bahan_baku[$idx]['satuan_beli'] ?? 'kg');
                     $this->bahan_baku[$idx]['satuan_beli'] = $buyUnit;
                     $recommended = HppUnitService::recommendedTakaranForBuyUnit($buyUnit);
@@ -235,6 +242,7 @@ class HppIndex extends Component
                         $buyUnit = HppUnitService::normalizeUnit($ing->buy_unit);
                         $eval = HppUnitService::evaluate($unit, $buyUnit);
                         $this->bahan_baku[] = [
+                            'ingredient_id' => $ing->ingredient_id,
                             'nama' => $ing->name,
                             'takaran' => ((float) $ing->amount > 0) ? (float) $ing->amount : '',
                             'satuan_takaran' => $unit,
@@ -335,6 +343,7 @@ class HppIndex extends Component
     public function addIngredientRow()
     {
         $this->bahan_baku[] = [
+            'ingredient_id' => null,
             'nama' => '',
             'takaran' => '',
             'satuan_takaran' => 'gram',
@@ -344,6 +353,35 @@ class HppIndex extends Component
             'subtotal' => 0,
             'unit_warning' => null,
         ];
+    }
+
+    public function selectMasterIngredient($index, $ingredientId)
+    {
+        if (!isset($this->bahan_baku[$index])) return;
+
+        if (empty($ingredientId)) {
+            $this->bahan_baku[$index]['ingredient_id'] = null;
+            return;
+        }
+
+        $master = Ingredient::find((int) $ingredientId);
+        if (!$master) return;
+
+        $unit = HppUnitService::normalizeUnit($master->unit);
+        $buyUnit = HppUnitService::normalizeUnit($master->buy_unit);
+        $eval = HppUnitService::evaluate($unit, $buyUnit);
+        if (!$eval['compatible']) {
+            $buyUnit = HppUnitService::recommendedBuyUnitForTakaran($unit);
+        }
+
+        $this->bahan_baku[$index]['ingredient_id'] = $master->id;
+        $this->bahan_baku[$index]['nama'] = $master->name;
+        $this->bahan_baku[$index]['satuan_takaran'] = $unit;
+        $this->bahan_baku[$index]['harga_beli'] = (float) $master->buy_price;
+        $this->bahan_baku[$index]['jumlah_beli'] = (float) ($master->buy_amount ?: 1);
+        $this->bahan_baku[$index]['satuan_beli'] = $buyUnit;
+
+        $this->calculateSubtotal($index);
     }
 
     public function fixIngredientUnit($index)
@@ -707,15 +745,23 @@ class HppIndex extends Component
             $product->update($updateData);
         }
 
-        // Simpan komponen resep bahan baku
+        // Simpan komponen resep bahan baku & otomatis tautkan ke Master Bahan Baku
         \App\Models\ProductIngredient::where('product_id', $product->id)->delete();
+        $ingredientService = app(IngredientService::class);
         
         foreach ($this->bahan_baku as $bahan) {
-            if (empty($bahan['nama'])) continue;
+            if (empty(trim((string) ($bahan['nama'] ?? '')))) continue;
+
+            $linkedId = !empty($bahan['ingredient_id']) ? (int) $bahan['ingredient_id'] : null;
+            if (!$linkedId) {
+                $master = $ingredientService->findOrCreateFromRecipeRow($bahan);
+                $linkedId = $master->id;
+            }
             
             \App\Models\ProductIngredient::create([
                 'product_id' => $product->id,
-                'name' => $bahan['nama'],
+                'ingredient_id' => $linkedId,
+                'name' => trim($bahan['nama']),
                 'amount' => (float) ($bahan['takaran'] ?? 0),
                 'unit' => $bahan['satuan_takaran'] ?? 'gram',
                 'buy_price' => (float) ($bahan['harga_beli'] ?? 0),
@@ -780,11 +826,13 @@ class HppIndex extends Component
 
         $products = $query->orderBy('name', 'asc')->paginate(12);
         $categories = Category::all();
+        $masterIngredients = Ingredient::where('is_active', true)->orderBy('name', 'asc')->get();
 
         return view('livewire.hpp.hpp-index', [
             'products' => $products,
             'allProducts' => $allProducts,
             'categories' => $categories,
+            'masterIngredients' => $masterIngredients,
             'totalMenuCount' => $totalMenuCount,
             'avgMargin' => $avgMargin,
             'avgFoodCost' => $avgFoodCost,

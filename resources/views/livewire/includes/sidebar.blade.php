@@ -190,6 +190,16 @@
                         <span class="sidebar-label truncate">Add-ons</span>
                     </a>
 
+                    <a href="{{ route('ingredients.index') }}" wire:navigate
+                       @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
+                       @mouseenter="showTip($el, 'Bahan Baku')" @mouseleave="hideTip()"
+                       @if($isPath('ingredients')) aria-current="page" @endif
+                       aria-label="Bahan Baku"
+                       class="sidebar-link flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13px] transition-colors {{ $navLinkClass($isPath('ingredients')) }}">
+                        <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"></path></svg>
+                        <span class="sidebar-label truncate">Bahan Baku</span>
+                    </a>
+
                     <a href="{{ route('hpp.index') }}" wire:navigate
                        @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
                        @mouseenter="showTip($el, 'HPP & Margin')" @mouseleave="hideTip()"
