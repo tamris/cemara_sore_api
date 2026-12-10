@@ -51,6 +51,15 @@
                                 @endforeach
                             </select>
 
+                            <select wire:model.live="sortBy" aria-label="Urutkan Menu"
+                                    class="px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7] cursor-pointer">
+                                <option value="category_name">Kategori &amp; A–Z</option>
+                                <option value="latest">Terbaru</option>
+                                <option value="name_asc">Nama A–Z</option>
+                                <option value="price_asc">Harga Terendah</option>
+                                <option value="price_desc">Harga Tertinggi</option>
+                            </select>
+
                             <div class="relative w-full sm:w-56">
                                 <input type="text" wire:model.live.debounce.300ms="search"
                                        placeholder="Cari produk atau SKU..."

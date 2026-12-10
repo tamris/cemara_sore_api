@@ -85,9 +85,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/stock-management', StockIndex::class)->name('stock-management.index');
         Route::get('/hpp-management', \App\Livewire\Hpp\HppIndex::class)->name('hpp.index');
         Route::get('/reports', ReportIndex::class)->name('reports.index');
+        Route::get('/analytics', \App\Livewire\Analytics\AnalyticsIndex::class)->name('analytics.index');
         Route::get('/settings', \App\Livewire\Settings\SettingIndex::class)->name('settings.index');
         Route::get('/users', \App\Livewire\Users\UserIndex::class)->name('users.index');
-        Route::get('/barcodes', \App\Livewire\Products\BarcodeIndex::class)->name('barcodes.index');
-        Route::post('/print-barcodes', [\App\Http\Controllers\BarcodeController::class, 'print'])->name('barcodes.print');
     });
 });

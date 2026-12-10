@@ -48,24 +48,84 @@
     <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="{{ asset('js/bluetooth-printer.js') }}"></script>
 
-    {{-- Early Execution Script: Prevent Theme & Sidebar Flicker --}}
-    <script>
+    {{-- Early Execution Script: Prevent Theme, Sidebar & Tailwind CDN Navigate Flicker --}}
+    <script data-navigate-once>
         (function() {
-            try {
-                const isDark = localStorage.getItem('darkMode') === 'true';
-                document.documentElement.classList.toggle('dark', isDark);
+            function syncRootClasses() {
+                try {
+                    const isDark = localStorage.getItem('darkMode') === 'true';
+                    document.documentElement.classList.toggle('dark', isDark);
 
-                if (window.innerWidth >= 1280) {
-                    const collapsed = localStorage.getItem('sidebarOpenDesktop') === 'false';
-                    document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
-                }
-            } catch (e) {}
+                    if (window.innerWidth >= 1280) {
+                        const collapsed = localStorage.getItem('sidebarOpenDesktop') === 'false';
+                        document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+                    }
+                } catch (e) {}
+            }
+
+            syncRootClasses();
+
+            // Prevent Livewire wire:navigate from stripping Tailwind Play CDN's runtime <style> tag
+            function protectTailwindStyleTags() {
+                document.head.querySelectorAll('style').forEach((styleEl) => {
+                    if (!styleEl.hasAttribute('data-navigate-once') && styleEl.textContent && styleEl.textContent.includes('tailwindcss')) {
+                        styleEl.setAttribute('data-navigate-once', '');
+                    }
+                });
+            }
+
+            protectTailwindStyleTags();
+
+            if (!window.__cemaraHeadStyleObserver) {
+                window.__cemaraHeadStyleObserver = new MutationObserver(() => {
+                    protectTailwindStyleTags();
+                });
+                window.__cemaraHeadStyleObserver.observe(document.head, { childList: true });
+            }
+
+            if (!window.__cemaraNavThemeGuards) {
+                window.__cemaraNavThemeGuards = true;
+
+                document.addEventListener('livewire:navigating', () => {
+                    document.documentElement.classList.add('navigating');
+                    protectTailwindStyleTags();
+                    syncRootClasses();
+                });
+
+                document.addEventListener('livewire:navigated', () => {
+                    syncRootClasses();
+                    protectTailwindStyleTags();
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            document.documentElement.classList.remove('navigating');
+                        });
+                    });
+                });
+            }
         })();
     </script>
 
     <style>
         [x-cloak] { display: none !important; }
+        html { background-color: #F7F7F5; color: #1c1917; }
+        html.dark { background-color: #0D1110; color: #f5f5f4; }
+        html.dark body { background-color: #0D1110; color: #f5f5f4; }
         body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+        /* Pre-compiled critical dark surfaces so frame-0 swaps never flash white before Tailwind CDN scans */
+        html.dark .dark\:bg-\[\#0D1110\] { background-color: #0D1110; }
+        html.dark .dark\:bg-\[\#141A18\] { background-color: #141A18; }
+        html.dark .dark\:bg-\[\#121716\] { background-color: #121716; }
+        html.dark .dark\:bg-\[\#1B2220\] { background-color: #1B2220; }
+        html.dark .dark\:bg-\[\#151B19\] { background-color: #151B19; }
+        html.dark #sidebar { background-color: #121716; }
+
+        /* Suppress color transitions during SPA navigation swaps so theme never cross-fades from light */
+        html.navigating *,
+        html.navigating *::before,
+        html.navigating *::after {
+            transition: none !important;
+        }
 
         /* Zero-Flicker Sidebar Layout (Desktop Mini-Rail + Mobile Drawer) */
         @media (max-width: 1279px) {
@@ -331,7 +391,7 @@
     @livewireStyles
 </head>
 
-<body class="bg-[#F7F7F5] text-stone-900 antialiased transition-colors duration-200 dark:bg-[#0D1110] dark:text-stone-100"
+<body class="bg-[#F7F7F5] text-stone-900 antialiased dark:bg-[#0D1110] dark:text-stone-100"
       x-data="{
           mobileSidebarOpen: false,
           darkMode: localStorage.getItem('darkMode') === 'true',
@@ -1060,6 +1120,416 @@
                                 }
                             }
                         }, false, false);
+                    }
+                },
+
+                destroy() {
+                    this.destroyed = true;
+                    clearTimeout(this.retryTimer);
+                    clearTimeout(this.themeTimer);
+                    clearTimeout(this.resizeTimer);
+                    if (this.themeObserver) {
+                        this.themeObserver.disconnect();
+                        this.themeObserver = null;
+                    }
+                    if (this._navigatingHandler) {
+                        document.removeEventListener('livewire:navigating', this._navigatingHandler);
+                        this._navigatingHandler = null;
+                    }
+                    if (typeof this._unhookMorph === 'function') {
+                        this._unhookMorph();
+                        this._unhookMorph = null;
+                    }
+                    this.destroyCharts();
+                }
+            };
+        };
+
+        // Reusable Cemara Sore Analytics Charts Controller (Peak Hours, Weekday, Category)
+        window.cemaraAnalyticsCharts = function() {
+            function formatCompactRupiah(value) {
+                const num = Number(value) || 0;
+                if (num === 0) return 'Rp 0';
+                if (num >= 1_000_000_000) {
+                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(num / 1_000_000_000) + ' M';
+                }
+                if (num >= 1_000_000) {
+                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(num / 1_000_000) + ' jt';
+                }
+                if (num >= 1_000) {
+                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(num / 1_000) + ' rb';
+                }
+                return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
+            }
+
+            function getTheme(isDark) {
+                return {
+                    textColor: isDark ? '#a8a29e' : '#78716c',
+                    gridColor: isDark ? 'rgba(255,255,255,0.07)' : '#e7e5e4',
+                    peakBar: isDark ? '#D8CBB7' : '#102F15',
+                    normalBar: isDark ? 'rgba(216, 203, 183, 0.28)' : 'rgba(16, 47, 21, 0.25)',
+                    salesBar: isDark ? '#D8CBB7' : '#102F15',
+                    profitBar: isDark ? '#4EA866' : '#3D7A4D',
+                };
+            }
+
+            return {
+                hourlyChart: null,
+                weekdayChart: null,
+                categoryChart: null,
+                hourlySig: null,
+                weekdaySig: null,
+                categorySig: null,
+                themeObserver: null,
+                retryTimer: null,
+                themeTimer: null,
+                resizeTimer: null,
+                _navigatingHandler: null,
+                _unhookMorph: null,
+                destroyed: false,
+
+                init() {
+                    this.destroyed = false;
+                    this.bootCharts(0);
+
+                    this.themeObserver = new MutationObserver((mutations) => {
+                        if (this.destroyed || !this.$el.isConnected) return;
+                        for (const mutation of mutations) {
+                            if (mutation.attributeName === 'class') {
+                                clearTimeout(this.themeTimer);
+                                this.themeTimer = setTimeout(() => {
+                                    this.hourlySig = null;
+                                    this.weekdaySig = null;
+                                    this.categorySig = null;
+                                    this.renderCharts();
+                                }, 20);
+                                clearTimeout(this.resizeTimer);
+                                this.resizeTimer = setTimeout(() => {
+                                    window.dispatchEvent(new Event('resize'));
+                                }, 220);
+                                break;
+                            }
+                        }
+                    });
+                    this.themeObserver.observe(document.documentElement, {
+                        attributes: true,
+                        attributeFilter: ['class']
+                    });
+
+                    this._navigatingHandler = () => this.destroyCharts();
+                    document.addEventListener('livewire:navigating', this._navigatingHandler);
+
+                    if (window.Livewire && typeof window.Livewire.hook === 'function') {
+                        this._unhookMorph = window.Livewire.hook('morph.updated', ({ el }) => {
+                            if (!this.destroyed && this.$el.isConnected && (el === this.$el || this.$el.contains(el) || el.contains(this.$el))) {
+                                requestAnimationFrame(() => this.renderCharts());
+                            }
+                        });
+                    }
+                },
+
+                bootCharts(attempt) {
+                    if (this.destroyed || !this.$el || !this.$el.isConnected) return;
+
+                    if (typeof window.ApexCharts === 'undefined') {
+                        if (attempt === 0 && !document.querySelector('script[src*="apexcharts"]')) {
+                            const s = document.createElement('script');
+                            s.src = 'https://cdn.jsdelivr.net/npm/apexcharts';
+                            s.onload = () => this.bootCharts(attempt + 1);
+                            document.head.appendChild(s);
+                            return;
+                        }
+                        if (attempt < 80) {
+                            this.retryTimer = setTimeout(() => this.bootCharts(attempt + 1), 60);
+                        }
+                        return;
+                    }
+
+                    const probe = this.$refs.hourlyChart;
+                    if (probe && probe.clientWidth === 0 && attempt < 25) {
+                        this.retryTimer = setTimeout(() => this.bootCharts(attempt + 1), 40);
+                        return;
+                    }
+
+                    requestAnimationFrame(() => {
+                        if (!this.destroyed && this.$el && this.$el.isConnected) {
+                            this.renderCharts();
+                        }
+                    });
+                },
+
+                destroyOne(key) {
+                    if (this[key]) {
+                        try { this[key].destroy(); } catch (e) {}
+                        this[key] = null;
+                    }
+                },
+
+                destroyCharts() {
+                    this.destroyOne('hourlyChart');
+                    this.destroyOne('weekdayChart');
+                    this.destroyOne('categoryChart');
+                    this.hourlySig = null;
+                    this.weekdaySig = null;
+                    this.categorySig = null;
+                },
+
+                renderCharts() {
+                    if (this.destroyed || !this.$el || !this.$el.isConnected || typeof window.ApexCharts === 'undefined') return;
+
+                    const isDark = document.documentElement.classList.contains('dark');
+                    const theme = getTheme(isDark);
+                    const themeKey = isDark ? 'dark' : 'light';
+
+                    // 1. Peak Hours Bar Chart
+                    const hourlyWrap = this.$refs.hourlyWrapper;
+                    const hourlyEl = this.$refs.hourlyChart;
+                    if (hourlyWrap && hourlyEl) {
+                        const raw = hourlyWrap.getAttribute('data-payload') || '{}';
+                        const sig = themeKey + '|' + raw;
+                        const isMounted = Boolean(this.hourlyChart && hourlyEl.querySelector('.apexcharts-canvas'));
+
+                        if (!isMounted || this.hourlySig !== sig) {
+                            let payload = { metric: 'transactions', labels: [], values: [], peakIndex: -1 };
+                            try { payload = JSON.parse(raw); } catch (e) {}
+
+                            const hasData = (payload.values || []).some(v => Number(v) > 0);
+                            if (hasData) {
+                                const isRev = payload.metric === 'revenue';
+                                const colors = (payload.labels || []).map((_, idx) =>
+                                    idx === payload.peakIndex ? theme.peakBar : theme.normalBar
+                                );
+
+                                const opts = {
+                                    series: [{ name: isRev ? 'Omzet' : 'Transaksi', data: payload.values }],
+                                    chart: {
+                                        type: 'bar',
+                                        height: 280,
+                                        fontFamily: 'Inter, system-ui, sans-serif',
+                                        toolbar: { show: false },
+                                        zoom: { enabled: false },
+                                        background: 'transparent',
+                                        animations: { enabled: true, easing: 'easeinout', speed: 260 }
+                                    },
+                                    plotOptions: {
+                                        bar: {
+                                            distributed: true,
+                                            borderRadius: 6,
+                                            borderRadiusApplication: 'end',
+                                            columnWidth: '58%'
+                                        }
+                                    },
+                                    colors: colors,
+                                    legend: { show: false },
+                                    dataLabels: { enabled: false },
+                                    xaxis: {
+                                        categories: payload.labels,
+                                        labels: { style: { colors: theme.textColor, fontSize: '11px', fontWeight: 500 } },
+                                        axisBorder: { show: false },
+                                        axisTicks: { show: false }
+                                    },
+                                    yaxis: {
+                                        min: 0,
+                                        forceNiceScale: true,
+                                        labels: {
+                                            formatter: (v) => isRev ? formatCompactRupiah(v) : String(Math.round(Number(v) || 0)),
+                                            style: { colors: theme.textColor, fontSize: '11px', fontWeight: 500 }
+                                        }
+                                    },
+                                    grid: {
+                                        borderColor: theme.gridColor,
+                                        strokeDashArray: 3,
+                                        yaxis: { lines: { show: true } },
+                                        xaxis: { lines: { show: false } }
+                                    },
+                                    tooltip: {
+                                        theme: themeKey,
+                                        y: {
+                                            formatter: (val) => isRev
+                                                ? 'Rp ' + new Intl.NumberFormat('id-ID').format(val)
+                                                : new Intl.NumberFormat('id-ID').format(val) + ' nota'
+                                        }
+                                    }
+                                };
+
+                                this.destroyOne('hourlyChart');
+                                hourlyEl.innerHTML = '';
+                                this.hourlyChart = new ApexCharts(hourlyEl, opts);
+                                this.hourlyChart.render();
+                            } else {
+                                this.destroyOne('hourlyChart');
+                                hourlyEl.innerHTML = '<div class="flex items-center justify-center h-[280px] text-stone-400 text-xs">Belum ada transaksi pada periode ini</div>';
+                            }
+                            this.hourlySig = sig;
+                        }
+                    }
+
+                    // 2. Weekday Performance Bar Chart
+                    const weekdayWrap = this.$refs.weekdayWrapper;
+                    const weekdayEl = this.$refs.weekdayChart;
+                    if (weekdayWrap && weekdayEl) {
+                        const raw = weekdayWrap.getAttribute('data-payload') || '{}';
+                        const sig = themeKey + '|' + raw;
+                        const isMounted = Boolean(this.weekdayChart && weekdayEl.querySelector('.apexcharts-canvas'));
+
+                        if (!isMounted || this.weekdaySig !== sig) {
+                            let payload = { labels: [], values: [], counts: [], busiestIndex: -1 };
+                            try { payload = JSON.parse(raw); } catch (e) {}
+
+                            const hasData = (payload.values || []).some(v => Number(v) > 0);
+                            if (hasData) {
+                                const colors = (payload.labels || []).map((_, idx) =>
+                                    idx === payload.busiestIndex ? theme.peakBar : theme.normalBar
+                                );
+
+                                const opts = {
+                                    series: [{ name: 'Rata-rata Omzet / Hari', data: payload.values }],
+                                    chart: {
+                                        type: 'bar',
+                                        height: 280,
+                                        fontFamily: 'Inter, system-ui, sans-serif',
+                                        toolbar: { show: false },
+                                        zoom: { enabled: false },
+                                        background: 'transparent',
+                                        animations: { enabled: true, easing: 'easeinout', speed: 260 }
+                                    },
+                                    plotOptions: {
+                                        bar: {
+                                            distributed: true,
+                                            borderRadius: 6,
+                                            borderRadiusApplication: 'end',
+                                            columnWidth: '50%'
+                                        }
+                                    },
+                                    colors: colors,
+                                    legend: { show: false },
+                                    dataLabels: { enabled: false },
+                                    xaxis: {
+                                        categories: payload.labels,
+                                        labels: { style: { colors: theme.textColor, fontSize: '11px', fontWeight: 500 } },
+                                        axisBorder: { show: false },
+                                        axisTicks: { show: false }
+                                    },
+                                    yaxis: {
+                                        min: 0,
+                                        tickAmount: 4,
+                                        forceNiceScale: true,
+                                        labels: {
+                                            formatter: formatCompactRupiah,
+                                            style: { colors: theme.textColor, fontSize: '11px', fontWeight: 500 }
+                                        }
+                                    },
+                                    grid: {
+                                        borderColor: theme.gridColor,
+                                        strokeDashArray: 3,
+                                        yaxis: { lines: { show: true } },
+                                        xaxis: { lines: { show: false } }
+                                    },
+                                    tooltip: {
+                                        theme: themeKey,
+                                        y: {
+                                            formatter: (val, ctx) => {
+                                                const cnt = (payload.counts || [])[ctx.dataPointIndex] || 0;
+                                                return 'Rp ' + new Intl.NumberFormat('id-ID').format(val) + ' / hari (' + cnt + ' nota)';
+                                            }
+                                        }
+                                    }
+                                };
+
+                                this.destroyOne('weekdayChart');
+                                weekdayEl.innerHTML = '';
+                                this.weekdayChart = new ApexCharts(weekdayEl, opts);
+                                this.weekdayChart.render();
+                            } else {
+                                this.destroyOne('weekdayChart');
+                                weekdayEl.innerHTML = '<div class="flex items-center justify-center h-[280px] text-stone-400 text-xs">Belum ada data harian</div>';
+                            }
+                            this.weekdaySig = sig;
+                        }
+                    }
+
+                    // 3. Category Contribution Horizontal Bar Chart (Omzet vs Profit)
+                    const catWrap = this.$refs.categoryWrapper;
+                    const catEl = this.$refs.categoryChart;
+                    if (catWrap && catEl) {
+                        const raw = catWrap.getAttribute('data-payload') || '{}';
+                        const sig = themeKey + '|' + raw;
+                        const isMounted = Boolean(this.categoryChart && catEl.querySelector('.apexcharts-canvas'));
+
+                        if (!isMounted || this.categorySig !== sig) {
+                            let payload = { labels: [], sales: [], profits: [] };
+                            try { payload = JSON.parse(raw); } catch (e) {}
+
+                            if ((payload.labels || []).length > 0) {
+                                const dynamicHeight = Math.max(250, payload.labels.length * 52);
+                                const opts = {
+                                    series: [
+                                        { name: 'Omzet', data: payload.sales },
+                                        { name: 'Profit', data: payload.profits }
+                                    ],
+                                    chart: {
+                                        type: 'bar',
+                                        height: dynamicHeight,
+                                        fontFamily: 'Inter, system-ui, sans-serif',
+                                        toolbar: { show: false },
+                                        background: 'transparent',
+                                        animations: { enabled: true, easing: 'easeinout', speed: 260 }
+                                    },
+                                    plotOptions: {
+                                        bar: {
+                                            horizontal: true,
+                                            borderRadius: 5,
+                                            borderRadiusApplication: 'end',
+                                            barHeight: '62%'
+                                        }
+                                    },
+                                    colors: [theme.salesBar, theme.profitBar],
+                                    dataLabels: { enabled: false },
+                                    xaxis: {
+                                        categories: payload.labels,
+                                        labels: {
+                                            formatter: formatCompactRupiah,
+                                            style: { colors: theme.textColor, fontSize: '11px', fontWeight: 500 }
+                                        },
+                                        axisBorder: { show: false },
+                                        axisTicks: { show: false }
+                                    },
+                                    yaxis: {
+                                        labels: {
+                                            maxWidth: 150,
+                                            style: { colors: theme.textColor, fontSize: '11.5px', fontWeight: 500 }
+                                        }
+                                    },
+                                    grid: {
+                                        borderColor: theme.gridColor,
+                                        strokeDashArray: 3,
+                                        xaxis: { lines: { show: true } },
+                                        yaxis: { lines: { show: false } }
+                                    },
+                                    legend: {
+                                        position: 'top',
+                                        horizontalAlign: 'right',
+                                        fontSize: '11px',
+                                        labels: { colors: theme.textColor }
+                                    },
+                                    tooltip: {
+                                        theme: themeKey,
+                                        y: {
+                                            formatter: (val) => 'Rp ' + new Intl.NumberFormat('id-ID').format(val)
+                                        }
+                                    }
+                                };
+
+                                this.destroyOne('categoryChart');
+                                catEl.innerHTML = '';
+                                this.categoryChart = new ApexCharts(catEl, opts);
+                                this.categoryChart.render();
+                            } else {
+                                this.destroyOne('categoryChart');
+                                catEl.innerHTML = '<div class="flex items-center justify-center h-[250px] text-stone-400 text-xs">Belum ada penjualan kategori</div>';
+                            }
+                            this.categorySig = sig;
+                        }
                     }
                 },
 

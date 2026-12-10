@@ -199,16 +199,6 @@
                         <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         <span class="sidebar-label truncate">HPP & Margin</span>
                     </a>
-
-                    <a href="{{ route('barcodes.index') }}" wire:navigate
-                       @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
-                       @mouseenter="showTip($el, 'Cetak Barcode')" @mouseleave="hideTip()"
-                       @if($isPath('barcodes')) aria-current="page" @endif
-                       aria-label="Cetak Barcode"
-                       class="sidebar-link flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13px] transition-colors {{ $navLinkClass($isPath('barcodes')) }}">
-                        <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5zM13.5 14.625h1.5m3 0h1.5m-6 3h1.5m3 0h1.5m-3-1.5v3"></path></svg>
-                        <span class="sidebar-label truncate">Cetak Barcode</span>
-                    </a>
                 </div>
             @endif
 
@@ -247,6 +237,16 @@
                        class="sidebar-link flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13px] transition-colors {{ $navLinkClass($isPath('reports')) }}">
                         <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                         <span class="sidebar-label truncate">Laporan</span>
+                    </a>
+
+                    <a href="{{ route('analytics.index') }}" wire:navigate
+                       @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
+                       @mouseenter="showTip($el, 'Analisis')" @mouseleave="hideTip()"
+                       @if($isPath('analytics')) aria-current="page" @endif
+                       aria-label="Analisis"
+                       class="sidebar-link flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13px] transition-colors {{ $navLinkClass($isPath('analytics')) }}">
+                        <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z"></path></svg>
+                        <span class="sidebar-label truncate">Analisis</span>
                     </a>
 
                     <a href="{{ route('stock-management.index') }}" wire:navigate

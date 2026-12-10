@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 #[Layout('components.layouts.app')]
-#[Title('Produk Menu - POS Cafe')]
+#[Title('Produk & Menu - Cemara Sore')]
 class ProductIndex extends Component
 {
     use WithPagination, WithFileUploads;
@@ -21,6 +21,7 @@ class ProductIndex extends Component
     public $search = '';
     public $categoryFilter = '';
     public $statusFilter = 'all'; // 'all', 'active', 'inactive', 'trashed'
+    public $sortBy = 'category_name'; // 'category_name', 'latest', 'name_asc', 'price_asc', 'price_desc'
     public $productId;
     public $name = '';
     public $sku = '';
@@ -60,6 +61,11 @@ class ProductIndex extends Component
     }
 
     public function updatingStatusFilter()
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSortBy()
     {
         $this->resetPage();
     }
@@ -339,27 +345,49 @@ class ProductIndex extends Component
         if ($this->statusFilter === 'trashed') {
             $query = Product::onlyTrashed()->with('category');
         } elseif ($this->statusFilter === 'active') {
-            $query = Product::with('category')->where('is_active', true);
+            $query = Product::with('category')->where('products.is_active', true);
         } elseif ($this->statusFilter === 'inactive') {
-            $query = Product::with('category')->where('is_active', false);
+            $query = Product::with('category')->where('products.is_active', false);
         } else {
             $query = Product::with('category');
         }
 
         if ($this->search) {
             $query->where(function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%')
-                    ->orWhere('sku', 'like', '%' . $this->search . '%')
-                    ->orWhere('barcode', 'like', '%' . $this->search . '%');
+                $q->where('products.name', 'like', '%' . $this->search . '%')
+                    ->orWhere('products.sku', 'like', '%' . $this->search . '%')
+                    ->orWhere('products.barcode', 'like', '%' . $this->search . '%');
             });
         }
 
         if ($this->categoryFilter) {
-            $query->where('category_id', $this->categoryFilter);
+            $query->where('products.category_id', $this->categoryFilter);
         }
 
-        $products = $query->latest()->paginate(10);
-        $categories = Category::all();
+        switch ($this->sortBy) {
+            case 'latest':
+                $query->orderByDesc('products.created_at')->orderByDesc('products.id');
+                break;
+            case 'name_asc':
+                $query->orderBy('products.name', 'asc');
+                break;
+            case 'price_asc':
+                $query->orderBy('products.price', 'asc')->orderBy('products.name', 'asc');
+                break;
+            case 'price_desc':
+                $query->orderByDesc('products.price')->orderBy('products.name', 'asc');
+                break;
+            case 'category_name':
+            default:
+                $query->leftJoin('categories', 'products.category_id', '=', 'categories.id')
+                    ->select('products.*')
+                    ->orderBy('categories.name', 'asc')
+                    ->orderBy('products.name', 'asc');
+                break;
+        }
+
+        $products = $query->paginate(10);
+        $categories = Category::orderBy('name', 'asc')->get();
 
         return view('livewire.products.product-index', [
             'products' => $products,
