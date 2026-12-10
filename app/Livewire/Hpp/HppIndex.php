@@ -787,8 +787,7 @@ class HppIndex extends Component
         if ($this->search) {
             $query->where(function ($q) {
                 $q->where('name', 'like', '%' . $this->search . '%')
-                    ->orWhere('sku', $this->search)
-                    ->orWhere('barcode', $this->search);
+                    ->orWhere('sku', $this->search);
             });
         }
 

@@ -169,12 +169,13 @@
         <div class="header">
             <div class="title">*** TIKET DAPUR ***</div>
             <div>{{ strtoupper($setting->shop_name ?? 'POS CAFE') }}</div>
+            <div style="font-size: 22px; font-weight: 700; letter-spacing: 1px; margin-top: 6px;">ORDER {{ $transaction->order_number }}</div>
         </div>
 
         <div class="divider"></div>
 
         <div>
-            <div><strong>No. Inv:</strong> {{ $transaction->invoice_number }}</div>
+            <div><strong>No. Nota:</strong> {{ $transaction->invoice_number }}</div>
             <div><strong>Waktu :</strong> {{ date('d/m/Y H:i:s', strtotime($transaction->created_at)) }}</div>
             <div><strong>Kasir :</strong> {{ $transaction->user->name ?? 'Kasir' }}</div>
         </div>

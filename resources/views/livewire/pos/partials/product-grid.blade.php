@@ -2,9 +2,8 @@
 <div class="bg-white dark:bg-[#141A18] rounded-xl p-3 border border-stone-200/80 dark:border-white/10 space-y-2.5 shrink-0 transition-colors">
     <div class="relative">
         <input type="text" wire:model.live="search"
-            wire:keydown.enter.prevent="scanBarcode"
             id="searchInput"
-            placeholder="Cari menu atau scan barcode... (tekan /)"
+            placeholder="Cari nama menu... (tekan /)"
             class="w-full pl-9 pr-9 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-stone-50/70 dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400 transition-colors"
             autocomplete="off">
         <svg class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">

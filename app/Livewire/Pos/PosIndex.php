@@ -124,6 +124,11 @@ class PosIndex extends Component
             return $this->redirectRoute('dashboard', navigate: true);
         }
 
+        if (auth()->check() && auth()->user()->role === 'supervisor') {
+            session()->flash('info', 'Halaman Kasir (POS) khusus untuk akun Kasir.');
+            return $this->redirectRoute('supervisor.dashboard', navigate: true);
+        }
+
         $this->loadTaxConfig();
         $this->loadProducts();
         $this->checkActiveShift();
@@ -405,10 +410,7 @@ class PosIndex extends Component
         }
 
         if ($this->search) {
-            $query->where(function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%')
-                    ->orWhere('barcode', $this->search);
-            });
+            $query->where('name', 'like', '%' . $this->search . '%');
         }
 
         $query->withSum('transactionDetails as total_sold', 'quantity')
@@ -470,33 +472,6 @@ class PosIndex extends Component
         }
 
         $this->calculateTotal();
-    }
-
-    public function scanBarcode()
-    {
-        $barcode = trim($this->search);
-
-        if (empty($barcode)) {
-            return;
-        }
-
-        $product = Product::where('barcode', $barcode)
-            ->whereHas('category', function ($q) {
-                $q->where('is_active', true);
-            })
-            ->first();
-
-        if ($product) {
-            if (!$product->is_active) {
-                $this->notify('error', "Menu '{$product->name}' ditemukan tetapi berstatus Non-Aktif / Tidak Tersedia.");
-                return;
-            }
-            $this->addToCart($product->id);
-            $this->search = '';
-            $this->loadProducts();
-        } else {
-            $this->notify('info', 'Barcode tidak ditemukan pada daftar menu.');
-        }
     }
 
     public function openItemNotesModal($index)

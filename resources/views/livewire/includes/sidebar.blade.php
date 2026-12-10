@@ -14,6 +14,15 @@
 
     $user = auth()->user();
     $isAdminUser = $user && in_array($user->role, ['admin', 'owner'], true);
+    $isSupervisorUser = $user && $user->role === 'supervisor';
+    $isKasirUser = !$isAdminUser && !$isSupervisorUser;
+    $homeRoute = $isAdminUser ? route('dashboard') : ($isSupervisorUser ? route('supervisor.dashboard') : route('pos.index'));
+    $roleLabel = match ($user?->role) {
+        'admin' => 'Administrator',
+        'owner' => 'Owner',
+        'supervisor' => 'Supervisor',
+        default => 'Kasir',
+    };
     $setting = \App\Models\Setting::first();
     $currentShopName = $setting?->shop_name ?? 'Cemara Sore';
 
@@ -71,7 +80,7 @@
 
         {{-- Brand Header --}}
         <div class="sidebar-brand flex items-center justify-between h-14 px-4 border-b border-stone-200/80 dark:border-white/10 shrink-0">
-            <a href="{{ $isAdminUser ? route('dashboard') : route('pos.index') }}" wire:navigate
+            <a href="{{ $homeRoute }}" wire:navigate
                @mouseenter="showTip($el, @js($currentShopName))"
                @mouseleave="hideTip()"
                class="flex items-center gap-2.5 min-w-0 group">
@@ -97,7 +106,7 @@
         {{-- Flat Grouped Navigation (1 Click to Everything) --}}
         <nav class="sidebar-nav flex-1 px-3 py-3 space-y-3.5 overflow-y-auto overflow-x-hidden">
 
-            {{-- Group 1: Utama --}}
+            {{-- Group 1: Utama (Admin/Owner: Dashboard; Supervisor: Dashboard Operasional; Kasir: POS) --}}
             <div class="sidebar-group space-y-0.5">
                 <p class="sidebar-group-title px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400 dark:text-stone-500">
                     Utama
@@ -115,7 +124,19 @@
                     </a>
                 @endif
 
-                @if(!$isAdminUser)
+                @if($isSupervisorUser)
+                    <a href="{{ route('supervisor.dashboard') }}" wire:navigate
+                       @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
+                       @mouseenter="showTip($el, 'Dashboard')" @mouseleave="hideTip()"
+                       @if($isPath('supervisor/dashboard')) aria-current="page" @endif
+                       aria-label="Dashboard"
+                       class="sidebar-link flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13px] transition-colors {{ $navLinkClass($isPath('supervisor/dashboard')) }}">
+                        <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                        <span class="sidebar-label truncate">Dashboard</span>
+                    </a>
+                @endif
+
+                @if($isKasirUser)
                     <a href="{{ route('pos.index') }}" wire:navigate
                        @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
                        @mouseenter="showTip($el, 'Kasir (POS)')" @mouseleave="hideTip()"
@@ -127,7 +148,7 @@
                     </a>
                 @endif
 
-                @if(config('app.self_order_enabled') && !$isAdminUser)
+                @if(config('app.self_order_enabled') && $isKasirUser)
                     @php
                         $activeOnlineOrdersCount = \App\Models\Transaction::where('order_source', 'self_order')
                             ->where('payment_status', 'paid')
@@ -238,6 +259,18 @@
                     <span class="sidebar-label truncate">Shift Kasir</span>
                 </a>
 
+                @if($isSupervisorUser)
+                    <a href="{{ route('ingredients.index') }}" wire:navigate
+                       @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
+                       @mouseenter="showTip($el, 'Bahan Baku')" @mouseleave="hideTip()"
+                       @if($isPath('ingredients')) aria-current="page" @endif
+                       aria-label="Bahan Baku"
+                       class="sidebar-link flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13px] transition-colors {{ $navLinkClass($isPath('ingredients')) }}">
+                        <svg class="w-4 h-4 shrink-0 opacity-85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"></path></svg>
+                        <span class="sidebar-label truncate">Bahan Baku</span>
+                    </a>
+                @endif
+
                 @if($isAdminUser)
                     <a href="{{ route('reports.index') }}" wire:navigate
                        @click="if(window.innerWidth < 1280) mobileSidebarOpen = false"
@@ -305,14 +338,14 @@
         <div class="sidebar-profile-wrap p-3 border-t border-stone-200/80 dark:border-white/10 shrink-0">
             <div class="sidebar-profile-card flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-stone-50 dark:bg-white/[0.03] border border-stone-200/60 dark:border-white/5">
                 <div class="flex items-center gap-2.5 min-w-0"
-                     @mouseenter="showTip($el, @js(($user->name ?? 'User') . ' · ' . ($user->role === 'admin' ? 'Administrator' : ($user->role === 'owner' ? 'Owner' : 'Kasir'))))"
+                     @mouseenter="showTip($el, @js(($user->name ?? 'User') . ' · ' . $roleLabel))"
                      @mouseleave="hideTip()">
                     <div class="w-8 h-8 rounded-lg bg-[#102F15] text-[#D8CBB7] flex items-center justify-center text-xs font-semibold shrink-0">
                         {{ strtoupper(substr($user->name ?? 'A', 0, 1)) }}
                     </div>
                     <div class="sidebar-profile-text min-w-0">
                         <p class="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">{{ $user->name ?? 'User' }}</p>
-                        <p class="text-[11px] text-stone-500 dark:text-stone-400 truncate capitalize">{{ $user->role === 'admin' ? 'Administrator' : ($user->role === 'owner' ? 'Owner' : 'Kasir') }}</p>
+                        <p class="text-[11px] text-stone-500 dark:text-stone-400 truncate capitalize">{{ $roleLabel }}</p>
                     </div>
                 </div>
                 <form id="logout-form" action="{{ route('logout') }}" method="POST">

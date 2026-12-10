@@ -1,5 +1,14 @@
+@php
+    $htmlClasses = [];
+    if (($_COOKIE['cemara_dark'] ?? null) === '1') {
+        $htmlClasses[] = 'dark';
+    }
+    if (($_COOKIE['cemara_sidebar_collapsed'] ?? null) === '1') {
+        $htmlClasses[] = 'sidebar-collapsed';
+    }
+@endphp
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id"@if(!empty($htmlClasses)) class="{{ implode(' ', $htmlClasses) }}"@endif>
 
 <head>
     <meta charset="UTF-8">
@@ -13,8 +22,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     {{-- Tailwind CSS CDN & Cemara Sore Admin Theme Config --}}
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
+    <script src="https://cdn.tailwindcss.com" data-navigate-once></script>
+    <script data-navigate-once>
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -43,10 +52,10 @@
 
     {{-- Supporting Libraries --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
-    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="{{ asset('js/bluetooth-printer.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" data-navigate-once></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts" data-navigate-once></script>
+    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11" data-navigate-once></script>
+    <script src="{{ asset('js/bluetooth-printer.js') }}" data-navigate-once></script>
 
     {{-- Early Execution Script: Prevent Theme, Sidebar & Tailwind CDN Navigate Flicker --}}
     <script data-navigate-once>
@@ -55,15 +64,36 @@
                 try {
                     const isDark = localStorage.getItem('darkMode') === 'true';
                     document.documentElement.classList.toggle('dark', isDark);
+                    document.cookie = 'cemara_dark=' + (isDark ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
 
+                    const collapsed = window.innerWidth >= 1280 && localStorage.getItem('sidebarOpenDesktop') === 'false';
                     if (window.innerWidth >= 1280) {
-                        const collapsed = localStorage.getItem('sidebarOpenDesktop') === 'false';
                         document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
                     }
+                    document.cookie = 'cemara_sidebar_collapsed=' + (collapsed ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
                 } catch (e) {}
             }
 
             syncRootClasses();
+
+            // Guard against Livewire wire:navigate replaceHtmlAttributes() stripping classes from <html> before paint
+            if (!window.__cemaraHtmlClassGuard) {
+                window.__cemaraHtmlClassGuard = new MutationObserver(() => {
+                    try {
+                        const isDark = localStorage.getItem('darkMode') === 'true';
+                        if (isDark && !document.documentElement.classList.contains('dark')) {
+                            document.documentElement.classList.add('dark');
+                        }
+                        if (window.innerWidth >= 1280) {
+                            const collapsed = localStorage.getItem('sidebarOpenDesktop') === 'false';
+                            if (collapsed && !document.documentElement.classList.contains('sidebar-collapsed')) {
+                                document.documentElement.classList.add('sidebar-collapsed');
+                            }
+                        }
+                    } catch (e) {}
+                });
+                window.__cemaraHtmlClassGuard.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+            }
 
             // Prevent Livewire wire:navigate from stripping Tailwind Play CDN's runtime <style> tag
             function protectTailwindStyleTags() {
@@ -105,7 +135,7 @@
         })();
     </script>
 
-    <style>
+    <style data-navigate-once>
         [x-cloak] { display: none !important; }
         html { background-color: #F7F7F5; color: #1c1917; }
         html.dark { background-color: #0D1110; color: #f5f5f4; }
@@ -399,6 +429,7 @@
           toggleTheme() {
               this.darkMode = !this.darkMode;
               localStorage.setItem('darkMode', this.darkMode);
+              document.cookie = 'cemara_dark=' + (this.darkMode ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
               document.documentElement.classList.toggle('dark', this.darkMode);
           },
 
@@ -408,6 +439,7 @@
               } else {
                   const isCollapsed = document.documentElement.classList.toggle('sidebar-collapsed');
                   localStorage.setItem('sidebarOpenDesktop', !isCollapsed);
+                  document.cookie = 'cemara_sidebar_collapsed=' + (isCollapsed ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
                   window.dispatchEvent(new CustomEvent('cemara-sidebar-toggled', { detail: { collapsed: isCollapsed } }));
               }
           }
@@ -625,7 +657,7 @@
     </div>
 
     {{-- Reusable Cemara Sore Alpine Date Picker Factory (loaded before Livewire/Alpine) --}}
-    <script>
+    <script data-navigate-once>
         window.cemaraDatePicker = function() {
             const monthsLong = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
             const monthsShort = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -1554,12 +1586,337 @@
                 }
             };
         };
+
+        // SPA-safe Supervisor Stock & Operational Dashboard Charts (4 Stock-Focused Charts)
+        window.cemaraSupervisorCharts = function() {
+            return {
+                catChart: null,
+                stockChart: null,
+                topUsedChart: null,
+                mutChart: null,
+                _themeObserver: null,
+                _unhookMorph: null,
+                _lastPayloadSig: '',
+                _retryTimer: null,
+                _renderAttempts: 0,
+
+                readPayload() {
+                    const el = this.$refs.supData;
+                    if (!el) return null;
+                    try { return JSON.parse(el.textContent || '{}'); } catch (e) { return null; }
+                },
+
+                destroyCharts() {
+                    if (this._retryTimer) {
+                        clearTimeout(this._retryTimer);
+                        this._retryTimer = null;
+                    }
+                    for (const key of ['catChart', 'stockChart', 'topUsedChart', 'mutChart']) {
+                        if (this[key]) {
+                            try { this[key].destroy(); } catch (e) {}
+                            this[key] = null;
+                        }
+                    }
+                },
+
+                renderAll() {
+                    if (typeof ApexCharts === 'undefined') {
+                        if (this._renderAttempts < 25) {
+                            this._renderAttempts++;
+                            this._retryTimer = setTimeout(() => this.renderAll(), 120);
+                        }
+                        return;
+                    }
+                    this._renderAttempts = 0;
+
+                    const data = this.readPayload();
+                    const catEl = this.$refs.supCatChart;
+                    const stkEl = this.$refs.supStockChart;
+                    const topEl = this.$refs.supTopUsedChart;
+                    const mutEl = this.$refs.supMutChart;
+                    if (!data || !catEl || !stkEl || !topEl || !mutEl) return;
+
+                    this.destroyCharts();
+                    catEl.innerHTML = '';
+                    stkEl.innerHTML = '';
+                    topEl.innerHTML = '';
+                    mutEl.innerHTML = '';
+
+                    const isDark = document.documentElement.classList.contains('dark');
+                    const textColor = isDark ? '#a8a29e' : '#78716c';
+                    const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(28,25,23,0.07)';
+                    const safeColor = isDark ? '#4EA866' : '#102F15';
+                    const warnColor = isDark ? '#D4A359' : '#D97706';
+                    const emptyColor = '#E11D48';
+                    const accentColor = isDark ? '#D8CBB7' : '#102F15';
+
+                    // 1. Kesehatan Stok per Kategori (Stacked Horizontal Bar)
+                    const catData = data.categories || { labels: [], safe: [], warning: [], empty: [] };
+                    this.catChart = new ApexCharts(catEl, {
+                        series: [
+                            { name: 'Aman', data: catData.safe || [] },
+                            { name: 'Menipis', data: catData.warning || [] },
+                            { name: 'Habis', data: catData.empty || [] }
+                        ],
+                        chart: {
+                            type: 'bar',
+                            height: 255,
+                            stacked: true,
+                            toolbar: { show: false },
+                            fontFamily: 'Inter, system-ui, sans-serif',
+                            background: 'transparent',
+                            animations: { enabled: true, speed: 350 }
+                        },
+                        plotOptions: {
+                            bar: { horizontal: true, borderRadius: 4, barHeight: '56%' }
+                        },
+                        colors: [safeColor, warnColor, emptyColor],
+                        dataLabels: { enabled: false },
+                        xaxis: {
+                            categories: catData.labels || [],
+                            axisBorder: { show: false },
+                            axisTicks: { show: false },
+                            labels: { style: { colors: textColor, fontSize: '11px' }, formatter: (v) => Math.round(v) }
+                        },
+                        yaxis: {
+                            labels: { style: { colors: textColor, fontSize: '11px' } }
+                        },
+                        grid: { borderColor: gridColor, strokeDashArray: 3, yaxis: { lines: { show: false } } },
+                        legend: {
+                            position: 'top',
+                            horizontalAlign: 'right',
+                            fontSize: '11px',
+                            labels: { colors: textColor },
+                            markers: { width: 8, height: 8, radius: 99 }
+                        },
+                        tooltip: {
+                            theme: isDark ? 'dark' : 'light',
+                            y: { formatter: (val) => val + ' bahan' }
+                        }
+                    });
+                    this.catChart.render();
+
+                    // 2. Status Stok Bahan (Donut)
+                    const healthSeries = data.stockHealth || [0, 0, 0];
+                    const totalStockItems = healthSeries.reduce((a, b) => a + b, 0);
+
+                    this.stockChart = new ApexCharts(stkEl, {
+                        series: totalStockItems > 0 ? healthSeries : [1],
+                        labels: totalStockItems > 0 ? ['Aman', 'Menipis', 'Habis'] : ['Belum ada bahan'],
+                        chart: {
+                            type: 'donut',
+                            height: 255,
+                            fontFamily: 'Inter, system-ui, sans-serif',
+                            background: 'transparent',
+                            animations: { enabled: true, speed: 350 }
+                        },
+                        colors: totalStockItems > 0
+                            ? [safeColor, warnColor, emptyColor]
+                            : [isDark ? '#27272a' : '#e7e5e4'],
+                        stroke: { width: 2, colors: [isDark ? '#141A18' : '#ffffff'] },
+                        dataLabels: { enabled: false },
+                        plotOptions: {
+                            pie: {
+                                donut: {
+                                    size: '72%',
+                                    labels: {
+                                        show: true,
+                                        name: { show: true, fontSize: '11px', color: textColor },
+                                        value: {
+                                            show: true,
+                                            fontSize: '20px',
+                                            fontWeight: 600,
+                                            color: isDark ? '#f5f5f4' : '#1c1917',
+                                            formatter: (val) => val
+                                        },
+                                        total: {
+                                            show: true,
+                                            label: 'Total Bahan',
+                                            fontSize: '11px',
+                                            color: textColor,
+                                            formatter: () => String(totalStockItems)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'bottom',
+                            fontSize: '11px',
+                            labels: { colors: textColor },
+                            markers: { width: 8, height: 8, radius: 99 }
+                        },
+                        tooltip: {
+                            theme: isDark ? 'dark' : 'light',
+                            y: { formatter: (val) => val + ' bahan' }
+                        }
+                    });
+                    this.stockChart.render();
+
+                    // 3. Top 7 Bahan Paling Sering Terpakai (Horizontal Bar dengan label qty langsung di batang)
+                    const topData = data.topUsed || { mode: 'usage', labels: [], counts: [], details: [], badges: [] };
+                    const topMax = Math.max(1, ...(topData.counts || [0]));
+                    this.topUsedChart = new ApexCharts(topEl, {
+                        series: [{
+                            name: topData.mode === 'usage' ? 'Frekuensi Terpakai' : 'Jumlah Resep Menu',
+                            data: topData.counts || []
+                        }],
+                        chart: {
+                            type: 'bar',
+                            height: 245,
+                            toolbar: { show: false },
+                            fontFamily: 'Inter, system-ui, sans-serif',
+                            background: 'transparent',
+                            animations: { enabled: true, speed: 350 }
+                        },
+                        plotOptions: {
+                            bar: {
+                                horizontal: true,
+                                borderRadius: 5,
+                                barHeight: '58%',
+                                dataLabels: { position: 'center' }
+                            }
+                        },
+                        colors: [accentColor],
+                        dataLabels: {
+                            enabled: true,
+                            style: {
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                colors: [isDark ? '#0D1A0F' : '#ffffff']
+                            },
+                            formatter: (val, { dataPointIndex }) => (topData.badges || [])[dataPointIndex] || (val + 'x')
+                        },
+                        xaxis: {
+                            categories: topData.labels || [],
+                            min: 0,
+                            max: topMax,
+                            tickAmount: Math.min(topMax, 5),
+                            axisBorder: { show: false },
+                            axisTicks: { show: false },
+                            labels: {
+                                style: { colors: textColor, fontSize: '11px' },
+                                formatter: (v) => {
+                                    const n = Math.round(v);
+                                    if (Math.abs(v - n) > 0.01) return '';
+                                    return topData.mode === 'usage' ? (n + 'x') : String(n);
+                                }
+                            }
+                        },
+                        yaxis: {
+                            labels: { style: { colors: textColor, fontSize: '11px' } }
+                        },
+                        grid: { borderColor: gridColor, strokeDashArray: 3, yaxis: { lines: { show: false } } },
+                        tooltip: {
+                            theme: isDark ? 'dark' : 'light',
+                            y: {
+                                formatter: (val, { dataPointIndex }) => {
+                                    const suffix = topData.mode === 'usage' ? 'x terpakai' : ' menu';
+                                    const detail = (topData.details || [])[dataPointIndex] || '';
+                                    return val + suffix + (detail ? ' — ' + detail : '');
+                                }
+                            }
+                        }
+                    });
+                    this.topUsedChart.render();
+
+                    // 4. Aktivitas Mutasi Stok 7 Hari Terakhir (Stacked Column)
+                    const mutData = data.mutations || { labels: [], restock: [], usage: [], adjust: [] };
+                    this.mutChart = new ApexCharts(mutEl, {
+                        series: [
+                            { name: 'Restok', data: mutData.restock || [] },
+                            { name: 'POS / Void', data: mutData.usage || [] },
+                            { name: 'Opname / Waste', data: mutData.adjust || [] }
+                        ],
+                        chart: {
+                            type: 'bar',
+                            height: 245,
+                            stacked: true,
+                            toolbar: { show: false },
+                            fontFamily: 'Inter, system-ui, sans-serif',
+                            background: 'transparent',
+                            animations: { enabled: true, speed: 350 }
+                        },
+                        plotOptions: {
+                            bar: { borderRadius: 5, columnWidth: '46%' }
+                        },
+                        colors: [safeColor, isDark ? '#D8CBB7' : '#78716c', warnColor],
+                        dataLabels: { enabled: false },
+                        xaxis: {
+                            categories: mutData.labels || [],
+                            axisBorder: { show: false },
+                            axisTicks: { show: false },
+                            labels: { style: { colors: textColor, fontSize: '11px' } }
+                        },
+                        yaxis: {
+                            min: 0,
+                            forceNiceScale: true,
+                            labels: { style: { colors: textColor, fontSize: '11px' }, formatter: (v) => Math.round(v) }
+                        },
+                        grid: { borderColor: gridColor, strokeDashArray: 3, xaxis: { lines: { show: false } } },
+                        legend: {
+                            position: 'top',
+                            horizontalAlign: 'right',
+                            fontSize: '11px',
+                            labels: { colors: textColor },
+                            markers: { width: 8, height: 8, radius: 99 }
+                        },
+                        tooltip: {
+                            theme: isDark ? 'dark' : 'light',
+                            y: { formatter: (val) => val + ' mutasi' }
+                        }
+                    });
+                    this.mutChart.render();
+                },
+
+                init() {
+                    this.$nextTick(() => {
+                        this._lastPayloadSig = this.$refs.supData ? (this.$refs.supData.textContent || '') : '';
+                        this.renderAll();
+                    });
+
+                    if (typeof Livewire !== 'undefined' && typeof Livewire.hook === 'function') {
+                        this._unhookMorph = Livewire.hook('morph.updated', () => {
+                            this.$nextTick(() => {
+                                const sig = this.$refs.supData ? (this.$refs.supData.textContent || '') : '';
+                                if (sig && sig !== this._lastPayloadSig) {
+                                    this._lastPayloadSig = sig;
+                                    this.renderAll();
+                                }
+                            });
+                        });
+                    }
+
+                    let lastDark = document.documentElement.classList.contains('dark');
+                    this._themeObserver = new MutationObserver(() => {
+                        const nowDark = document.documentElement.classList.contains('dark');
+                        if (nowDark !== lastDark) {
+                            lastDark = nowDark;
+                            this.renderAll();
+                        }
+                    });
+                    this._themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+                },
+
+                destroy() {
+                    if (this._themeObserver) {
+                        this._themeObserver.disconnect();
+                        this._themeObserver = null;
+                    }
+                    if (typeof this._unhookMorph === 'function') {
+                        this._unhookMorph();
+                        this._unhookMorph = null;
+                    }
+                    this.destroyCharts();
+                }
+            };
+        };
     </script>
 
     @livewireScripts
     @stack('scripts')
 
-    <script>
+    <script data-navigate-once>
         // --- AI CHATBOT HELPERS ---
         function toggleChat() {
             Livewire.dispatch('toggleChat');

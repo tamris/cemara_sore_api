@@ -196,9 +196,15 @@ class ReceiptPrintService
         }
         $raw .= "--------------------------------\n";
 
+        // 1B. NOMOR ANTREAN / ORDER CALLOUT (CENTER & BESAR)
+        $raw .= $ALIGN_CENTER;
+        $raw .= "NO. ORDER\n";
+        $raw .= $DOUBLE_HEIGHT . $transaction->order_number . $FONT_NORMAL . "\n";
+        $raw .= "--------------------------------\n";
+
         // 2. METADATA TRANSAKSI (LEFT)
         $raw .= $ALIGN_LEFT;
-        $raw .= self::line32("No. Inv", $transaction->invoice_number) . "\n";
+        $raw .= self::line32("No. Nota", $transaction->invoice_number) . "\n";
         $raw .= self::line32("Waktu", date('d/m/Y H:i', strtotime($transaction->created_at))) . "\n";
         $raw .= self::line32("Kasir", $transaction->user->name ?? 'Staff') . "\n";
 
@@ -442,6 +448,7 @@ class ReceiptPrintService
         $ALIGN_CENTER = $esc . "a\x01";
         $ALIGN_LEFT = $esc . "a\x00";
         $FONT_NORMAL = $esc . "!\x00";
+        $DOUBLE_HEIGHT = $esc . "!\x10";
         $RESET_BOLD = $esc . "E\x00" . $esc . "G\x00";
 
         $raw = $INIT . $RESET_BOLD . $FONT_NORMAL;
@@ -450,11 +457,12 @@ class ReceiptPrintService
         $raw .= $ALIGN_CENTER;
         $raw .= "*** TIKET DAPUR ***\n";
         $raw .= strtoupper($setting->shop_name ?? 'POS CAFE') . "\n";
+        $raw .= $DOUBLE_HEIGHT . "ORDER " . $transaction->order_number . $FONT_NORMAL . "\n";
         $raw .= "--------------------------------\n";
 
         // 2. METADATA ORDER
         $raw .= $ALIGN_LEFT;
-        $raw .= self::line32("No. Inv", $transaction->invoice_number) . "\n";
+        $raw .= self::line32("No. Nota", $transaction->invoice_number) . "\n";
         $raw .= self::line32("Waktu", date('d/m/Y H:i', strtotime($transaction->created_at))) . "\n";
         $raw .= self::line32("Kasir", $transaction->user->name ?? 'Kasir') . "\n";
 

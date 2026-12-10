@@ -463,52 +463,60 @@
                         </div>
 
                         <div class="p-5 sm:p-6 bg-[#F2F2EF] dark:bg-[#0D1110] flex justify-center">
-                            <div class="receipt-paper w-full max-w-[244px] bg-white shadow-sm rounded-sm p-3.5 text-stone-950 font-mono select-none border border-stone-200"
-                                 style="font-family: 'Courier New', Courier, monospace !important;">
+                            <div class="receipt-paper w-full max-w-[252px] bg-white shadow-sm rounded-sm px-3.5 py-4 text-stone-950 font-mono select-none border border-stone-200"
+                                 style="font-family: 'Consolas', 'Courier Prime', 'Lucida Console', monospace !important;">
 
                                 <style>
                                     .receipt-paper * {
-                                        font-family: 'Courier New', Courier, monospace, 'Lucida Console' !important;
+                                        font-family: 'Consolas', 'Courier Prime', 'Lucida Console', monospace !important;
                                         color: #000 !important;
-                                        line-height: 1.45;
+                                        line-height: 1.38;
                                     }
                                     .receipt-paper .divider {
                                         border-bottom: 1px dashed #000;
-                                        margin: 8px 0;
+                                        margin: 7px 0;
                                         width: 100%;
                                     }
                                 </style>
 
                                 {{-- 1. HEADER CAFE & LOGO --}}
-                                <div class="text-center mb-2">
-                                    @if ($show_logo_receipt && ($new_logo || $shop_logo))
-                                        <div class="flex justify-center mb-1.5">
+                                <div class="text-center mb-1.5">
+                                    @if ($new_logo || $shop_logo)
+                                        <div class="flex justify-center mb-1.5" x-show="$wire.show_logo_receipt">
                                             @if ($new_logo)
-                                                <img src="{{ $new_logo->temporaryUrl() }}" alt="Logo Cafe" class="max-h-12 max-w-[130px] object-contain filter grayscale contrast-200">
+                                                <img src="{{ $new_logo->temporaryUrl() }}" alt="Logo Cafe" class="max-h-10 max-w-[130px] object-contain filter grayscale contrast-150">
                                             @elseif ($shop_logo)
-                                                <img src="{{ asset('storage/' . $shop_logo) }}" alt="Logo Cafe" class="max-h-12 max-w-[130px] object-contain filter grayscale contrast-200">
+                                                <img src="{{ asset('storage/' . $shop_logo) }}" alt="Logo Cafe" class="max-h-10 max-w-[130px] object-contain filter grayscale contrast-150">
                                             @endif
                                         </div>
                                     @endif
 
-                                    <div class="font-black text-xs uppercase tracking-tight">
+                                    <div class="text-[12.5px] font-normal uppercase tracking-wide" x-text="($wire.shop_name || '').trim() || 'CEMARA SORE'">
                                         {{ $shop_name ?: 'CEMARA SORE' }}
                                     </div>
-                                    @if(!empty($address))
-                                        <div class="text-[9.5px] leading-tight mt-0.5">{{ $address }}</div>
-                                    @endif
-                                    @if(!empty($phone))
-                                        <div class="text-[9.5px] leading-tight">Telp: {{ $phone }}</div>
-                                    @endif
+                                    <div class="text-[9.5px] leading-tight mt-0.5"
+                                         x-show="($wire.address || '').trim() !== ''"
+                                         x-text="$wire.address">{{ $address }}</div>
+                                    <div class="text-[9.5px] leading-tight mt-0.5"
+                                         x-show="($wire.phone || '').trim() !== ''"
+                                         x-text="'Telp: ' + $wire.phone">@if(!empty($phone))Telp: {{ $phone }}@endif</div>
+                                </div>
+
+                                <div class="divider"></div>
+
+                                {{-- 1B. NOMOR ANTREAN / ORDER CALLOUT --}}
+                                <div class="text-center py-0.5">
+                                    <div class="text-[8.5px] tracking-[1.2px] uppercase">NO. ORDER</div>
+                                    <div class="text-[20px] font-bold tracking-wider leading-tight">#016</div>
                                 </div>
 
                                 <div class="divider"></div>
 
                                 {{-- 2. METADATA --}}
-                                <div class="text-[10px] space-y-0.5 my-1">
+                                <div class="text-[10.5px] space-y-0.5 my-1">
                                     <div class="flex justify-between">
-                                        <span>No. Inv</span>
-                                        <span class="font-bold">INV-{{ date('Ymd') }}-001</span>
+                                        <span>No. Nota</span>
+                                        <span class="font-bold">CS-{{ date('ymd') }}-016</span>
                                     </div>
                                     <div class="flex justify-between">
                                         <span>Waktu</span>
@@ -521,10 +529,6 @@
                                     <div class="flex justify-between">
                                         <span>Pesanan</span>
                                         <span class="font-bold uppercase">DINE IN (MEJA 04)</span>
-                                    </div>
-                                    <div class="flex justify-between">
-                                        <span>Pelanggan</span>
-                                        <span class="font-bold">Tamu</span>
                                     </div>
                                 </div>
 
@@ -539,24 +543,27 @@
                                         'mode' => $tax_mode,
                                     ];
                                     $previewItem1 = \App\Services\TaxService::applyDisplayPrice(24000, $previewCfg);
+                                    $previewAddon1 = 7000;
+                                    $previewLine1 = $previewItem1 + $previewAddon1;
                                     $previewItem2 = \App\Services\TaxService::applyDisplayPrice(25000, $previewCfg);
-                                    $previewSubtotal = $previewItem1 + $previewItem2;
+                                    $previewSubtotal = $previewLine1 + $previewItem2;
                                     $receiptPreviewCalc = \App\Services\TaxService::calculate($previewSubtotal, 0, 0, $previewCfg);
                                     $previewTotal = $receiptPreviewCalc['total'];
-                                    $previewPaid = $previewTotal <= 50000 ? 50000 : (ceil($previewTotal / 10000) * 10000);
+                                    $previewPaid = $previewTotal <= 60000 ? 60000 : (ceil($previewTotal / 10000) * 10000);
                                     $previewChange = max(0, $previewPaid - $previewTotal);
                                 @endphp
-                                <div class="space-y-2 text-[10.5px] my-1">
+                                <div class="space-y-1.5 text-[10.5px] my-1">
                                     <div>
-                                        <div class="font-bold text-[11px]">Es Kopi Susu Cemara</div>
+                                        <div class="text-[10.5px]">Es Kopi Susu Cemara</div>
+                                        <div class="text-[9.5px] pl-1.5">+ Oat Milk ({{ number_format($previewAddon1, 0, ',', '.') }})</div>
                                         <div class="flex justify-between text-[10px]">
-                                            <span>1 x {{ number_format($previewItem1, 0, ',', '.') }}</span>
-                                            <span class="font-bold">{{ number_format($previewItem1, 0, ',', '.') }}</span>
+                                            <span>1 x {{ number_format($previewLine1, 0, ',', '.') }}</span>
+                                            <span class="font-bold">{{ number_format($previewLine1, 0, ',', '.') }}</span>
                                         </div>
                                         <div class="text-[9px] italic pl-1.5">* Less Sugar | Normal Ice</div>
                                     </div>
                                     <div>
-                                        <div class="font-bold text-[11px]">Butter Croissant</div>
+                                        <div class="text-[10.5px]">Butter Croissant</div>
                                         <div class="flex justify-between text-[10px]">
                                             <span>1 x {{ number_format($previewItem2, 0, ',', '.') }}</span>
                                             <span class="font-bold">{{ number_format($previewItem2, 0, ',', '.') }}</span>
@@ -572,19 +579,15 @@
                                         <span>Subtotal</span>
                                         <span>{{ number_format($previewSubtotal, 0, ',', '.') }}</span>
                                     </div>
-                                    <div class="flex justify-between">
-                                        <span>Diskon (0%)</span>
-                                        <span>0</span>
-                                    </div>
                                     @if ($tax_enabled && $show_tax_receipt && $receiptPreviewCalc['tax_amount'] > 0)
                                         <div class="flex justify-between">
-                                            <span>{{ $tax_mode === 'include' ? 'Termasuk ' : '' }}{{ $previewTaxLabel }} ({{ $previewRateFmt }}%)</span>
+                                            <span>{{ $tax_mode === 'include' ? 'Termasuk ' : '' }}<span x-text="($wire.tax_name || '').trim() || 'PB1'">{{ $previewTaxLabel }}</span> ({{ $previewRateFmt }}%)</span>
                                             <span>{{ $tax_mode === 'exclude' ? '+' : '' }}{{ number_format($receiptPreviewCalc['tax_amount'], 0, ',', '.') }}</span>
                                         </div>
                                     @endif
                                 </div>
 
-                                <div class="flex justify-between text-xs font-black py-1 my-1 border-y border-dashed border-black">
+                                <div class="flex justify-between text-[13px] font-bold py-1.5 my-1 border-y border-dashed border-black">
                                     <span>TOTAL</span>
                                     <span>Rp {{ number_format($previewTotal, 0, ',', '.') }}</span>
                                 </div>
@@ -601,21 +604,20 @@
                                 </div>
 
                                 {{-- 5. WIFI --}}
-                                @if(!empty($wifi_name) || !empty($wifi_password))
+                                <div x-show="($wire.wifi_name || '').trim() !== '' || ($wire.wifi_password || '').trim() !== ''">
                                     <div class="divider"></div>
                                     <div class="text-center text-[9.5px] my-1">
-                                        <span>WiFi: <strong>{{ $wifi_name ?: '-' }}</strong></span>
-                                        @if(!empty($wifi_password))
-                                            <span> | Pass: <strong>{{ $wifi_password }}</strong></span>
-                                        @endif
+                                        <span>WiFi: <strong x-text="($wire.wifi_name || '').trim() || '-'">{{ $wifi_name ?: '-' }}</strong></span>
+                                        <span x-show="($wire.wifi_password || '').trim() !== ''"> | Pass: <strong x-text="$wire.wifi_password">{{ $wifi_password }}</strong></span>
                                     </div>
-                                @endif
+                                </div>
 
                                 <div class="divider"></div>
 
                                 {{-- 6. FOOTER --}}
-                                <div class="text-center text-[9.5px] mt-2">
-                                    <div>{{ $receipt_footer ?: 'Terima kasih telah singgah di Cemara Sore.' }}</div>
+                                <div class="text-center text-[9.5px] mt-1.5 space-y-1">
+                                    <div x-text="($wire.receipt_footer || '').trim() || 'Terima kasih atas kunjungannya!'">{{ $receipt_footer ?: 'Terima kasih atas kunjungannya!' }}</div>
+                                    <div class="text-[9px] tracking-tight">-- Have a Good Coffee Day --</div>
                                 </div>
                             </div>
                         </div>

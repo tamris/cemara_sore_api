@@ -118,9 +118,6 @@
 
                                     <td class="px-5 py-3 whitespace-nowrap">
                                         <span class="text-xs font-mono text-stone-700 dark:text-stone-300">{{ $product->sku }}</span>
-                                        @if($product->barcode)
-                                            <span class="block text-[10px] font-mono text-stone-400">{{ $product->barcode }}</span>
-                                        @endif
                                     </td>
 
                                     <td class="px-5 py-3 whitespace-nowrap text-stone-600 dark:text-stone-400">
@@ -299,11 +296,11 @@
                                         });
                                     }
                                 }">
-                                    <label for="harga_beli" class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Modal / HPP <span class="text-rose-500">*</span></label>
+                                    <label for="harga_beli" class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Modal / HPP <span class="text-stone-400 font-normal">(Opsional)</span></label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-xs text-stone-400">Rp</span>
-                                        <input type="text" id="harga_beli" x-model="displayHpp" @input="formatHpp($event.target.value)" placeholder="11.000"
-                                               class="w-full pl-9 pr-3 py-2 text-sm font-medium tabular-nums rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                        <input type="text" id="harga_beli" x-model="displayHpp" @input="formatHpp($event.target.value)" placeholder="Atur di HPP & Margin"
+                                               class="w-full pl-9 pr-3 py-2 text-sm font-medium placeholder:font-normal tabular-nums rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
                                     </div>
                                     @error('harga_beli') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                 </div>
@@ -316,19 +313,19 @@
                                     $pMargin = $pPrice > 0 ? ($pProfit / $pPrice) * 100 : 0;
                                 @endphp
                                 <div class="sm:col-span-2 px-3.5 py-2.5 rounded-lg bg-[#F7F7F5] dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/10 flex items-center justify-between text-xs">
-                                    <span class="text-stone-500">Estimasi profit per porsi</span>
-                                    <div class="flex items-center gap-3 tabular-nums">
-                                        <span class="font-semibold text-emerald-700 dark:text-emerald-400">Rp {{ number_format($pProfit, 0, ',', '.') }}</span>
-                                        <span class="font-semibold {{ $pMargin >= 50 ? 'text-emerald-700 dark:text-emerald-400' : ($pMargin >= 35 ? 'text-amber-600' : 'text-rose-600') }}">
-                                            {{ number_format($pMargin, 1) }}%
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="sm:col-span-2">
-                                    <label for="barcode" class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Barcode (Opsional)</label>
-                                    <input type="text" id="barcode" wire:model="barcode" placeholder="Scan atau ketik kode barcode..."
-                                           class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                    <span class="text-stone-500">
+                                        {{ $pHpp > 0 ? 'Estimasi profit per porsi' : 'Modal bisa diatur nanti lewat HPP & Margin' }}
+                                    </span>
+                                    @if($pHpp > 0)
+                                        <div class="flex items-center gap-3 tabular-nums">
+                                            <span class="font-semibold text-emerald-700 dark:text-emerald-400">Rp {{ number_format($pProfit, 0, ',', '.') }}</span>
+                                            <span class="font-semibold {{ $pMargin >= 50 ? 'text-emerald-700 dark:text-emerald-400' : ($pMargin >= 35 ? 'text-amber-600' : 'text-rose-600') }}">
+                                                {{ number_format($pMargin, 1) }}%
+                                            </span>
+                                        </div>
+                                    @else
+                                        <span class="text-[11px] font-medium text-stone-400">Belum diisi</span>
+                                    @endif
                                 </div>
 
                                 <div class="sm:col-span-2">
@@ -349,7 +346,7 @@
                                             <input type="file" wire:model="image" accept="image/*"
                                                    class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-stone-100 dark:file:bg-white/10 file:text-stone-700 dark:file:text-stone-200 cursor-pointer">
                                             @error('image') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                            <p class="mt-1 text-[11px] text-stone-400">PNG, JPG, atau WebP (maks. 2MB)</p>
+                                            <p class="mt-1 text-[11px] text-stone-400">PNG, JPG, atau WebP (maks. 5MB)</p>
                                         </div>
                                     </div>
                                     <div wire:loading wire:target="image" class="mt-1.5 text-xs text-stone-500">Mengunggah gambar...</div>

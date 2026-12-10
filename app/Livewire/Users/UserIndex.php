@@ -164,7 +164,7 @@ class UserIndex extends Component
             'email' => ['required', 'email', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'password' => 'required|min:6',
             'pin' => ['required', 'digits:6', Rule::unique('users', 'pin')->whereNull('deleted_at')],
-            'role' => 'required|in:admin,kasir',
+            'role' => 'required|in:admin,supervisor,kasir',
             'is_active' => 'boolean',
         ], [
             'name.required' => 'Nama pengguna wajib diisi.',
@@ -213,7 +213,7 @@ class UserIndex extends Component
             'name' => 'required|min:2',
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($this->userId)->whereNull('deleted_at')],
             'pin' => ['required', 'digits:6', Rule::unique('users', 'pin')->ignore($this->userId)->whereNull('deleted_at')],
-            'role' => 'required|in:admin,kasir',
+            'role' => 'required|in:admin,supervisor,kasir',
             'is_active' => 'boolean',
         ], [
             'name.required' => 'Nama pengguna wajib diisi.',

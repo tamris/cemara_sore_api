@@ -131,6 +131,22 @@
             font-weight: 400;
             margin-bottom: 2px;
         }
+        .order-callout {
+            text-align: center;
+            padding: 4px 0 3px 0;
+        }
+        .order-callout-label {
+            font-size: 10px;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+        .order-callout-number {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            line-height: 1.15;
+        }
 
         /* METADATA */
         .meta-list {
@@ -292,10 +308,18 @@
 
         <div class="divider"></div>
 
+        {{-- NOMOR ANTREAN / ORDER CALLOUT --}}
+        <div class="order-callout">
+            <div class="order-callout-label">No. Order</div>
+            <div class="order-callout-number">{{ $transaction->order_number }}</div>
+        </div>
+
+        <div class="divider"></div>
+
         {{-- 2. METADATA TRANSAKSI & TIPE PESANAN --}}
         <div class="meta-list">
             <div class="row">
-                <span>No. Inv</span>
+                <span>No. Nota</span>
                 <span class="font-bold">{{ $transaction->invoice_number }}</span>
             </div>
             <div class="row">

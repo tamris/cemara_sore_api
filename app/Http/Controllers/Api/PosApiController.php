@@ -176,8 +176,6 @@ class PosApiController extends Controller
 
                     'sku' => $p->sku,
 
-                    'barcode' => $p->barcode,
-
                     'price' => (float) $p->price,
 
                     'harga_beli' => (float) ($p->harga_beli ?? 0),
@@ -2603,9 +2601,7 @@ class PosApiController extends Controller
 
                 $q->where('name', 'like', "%{$search}%")
 
-                  ->orWhere('sku', 'like', "%{$search}%")
-
-                  ->orWhere('barcode', 'like', "%{$search}%");
+                  ->orWhere('sku', 'like', "%{$search}%");
 
             });
 
@@ -2634,8 +2630,6 @@ class PosApiController extends Controller
                 'name' => $p->name,
 
                 'sku' => $p->sku,
-
-                'barcode' => $p->barcode,
 
                 'price' => (float) $p->price,
 

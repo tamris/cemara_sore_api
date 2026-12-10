@@ -9,8 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\WithPagination;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
-use Maatwebsite\Excel\Facades\Excel; 
-use App\Exports\SalesReportExport; 
+use App\Services\FinancialReportExcelService;
 use Carbon\Carbon;
 
 #[Layout('components.layouts.app')]
@@ -23,18 +22,6 @@ class ReportIndex extends Component
     public $dateTo;
     public $activeTab = 'penjualan';
     public $activeQuickDate = 'this_month';
-
-    // Properti summary
-    public $totalRevenue = 0;
-    public $totalProfit = 0;
-    public $totalTransactions = 0;
-    public $profitMargin = 0;
-
-    // Growth summary
-    public $revenueGrowth = 0;
-    public $profitGrowth = 0;
-    public $transactionsGrowth = 0;
-    public $marginGrowth = 0;
 
     public function mount()
     {
@@ -108,8 +95,18 @@ class ReportIndex extends Component
 
     public function exportExcel()
     {
-        $fileName = 'Laporan_Penjualan_Cafe_' . $this->dateFrom . '_sd_' . $this->dateTo . '.xlsx';
-        return Excel::download(new SalesReportExport($this->dateFrom, $this->dateTo), $fileName);
+        $service = app(FinancialReportExcelService::class);
+        $spreadsheet = $service->build($this->dateFrom, $this->dateTo);
+        $fileName = 'Laporan_Keuangan_Cemara_Sore_' . $this->dateFrom . '_sd_' . $this->dateTo . '.xlsx';
+
+        $this->dispatch('show-toast', type: 'success', message: 'Laporan keuangan Excel berhasil disiapkan & sedang diunduh.');
+
+        return response()->streamDownload(function () use ($service, $spreadsheet) {
+            $service->saveTo($spreadsheet, 'php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     public function render()
@@ -129,8 +126,8 @@ class ReportIndex extends Component
             Transaction::whereBetween('transactions.created_at', [$dateFrom, $dateTo])
         );
 
-        $this->totalTransactions = (clone $summaryQuery)->count();
-        $this->totalRevenue = (float) (clone $summaryQuery)->sum('transactions.total');
+        $totalTransactions = (clone $summaryQuery)->count();
+        $totalRevenue = (float) (clone $summaryQuery)->sum('transactions.total');
 
         $rawProfit = (float) (clone $summaryQuery)
             ->join('transaction_details', 'transactions.id', '=', 'transaction_details.transaction_id')
@@ -138,8 +135,8 @@ class ReportIndex extends Component
         $totalDiscountImpact = (float) (clone $summaryQuery)
             ->sum(DB::raw("COALESCE(transactions.discount, 0) + COALESCE(transactions.points_discount_amount, 0) + CASE WHEN transactions.tax_mode = 'include' THEN COALESCE(transactions.tax, 0) ELSE 0 END"));
 
-        $this->totalProfit = max(0, $rawProfit - $totalDiscountImpact);
-        $this->profitMargin = $this->totalRevenue > 0 ? round(($this->totalProfit / $this->totalRevenue) * 100, 1) : 0;
+        $totalProfit = max(0, $rawProfit - $totalDiscountImpact);
+        $profitMargin = $totalRevenue > 0 ? round(($totalProfit / $totalRevenue) * 100, 1) : 0;
 
         // Komparasi Periode Sebelumnya yang Sama Panjang (Dynamic Previous Period)
         $from = $this->dateFrom ? Carbon::parse($this->dateFrom)->startOfDay() : Carbon::now()->startOfMonth()->startOfDay();
@@ -162,10 +159,10 @@ class ReportIndex extends Component
         $prevProfit = max(0, $prevRawProfit - $prevDiscountImpact);
         $prevMargin = $prevRevenue > 0 ? round(($prevProfit / $prevRevenue) * 100, 1) : 0;
 
-        $this->revenueGrowth = $this->calculateGrowth($this->totalRevenue, $prevRevenue);
-        $this->profitGrowth = $this->calculateGrowth($this->totalProfit, $prevProfit);
-        $this->transactionsGrowth = $this->calculateGrowth($this->totalTransactions, $prevTransactions);
-        $this->marginGrowth = $this->calculateGrowth($this->profitMargin, $prevMargin);
+        $revenueGrowth = $this->calculateGrowth($totalRevenue, $prevRevenue);
+        $profitGrowth = $this->calculateGrowth($totalProfit, $prevProfit);
+        $transactionsGrowth = $this->calculateGrowth($totalTransactions, $prevTransactions);
+        $marginGrowth = $this->calculateGrowth($profitMargin, $prevMargin);
 
         $transactions = $completedSalesScope(
             Transaction::with(['user', 'details'])
@@ -175,7 +172,15 @@ class ReportIndex extends Component
             ->paginate(12, ['*'], 'penjualanPage');
 
         return view('livewire.reports.report-index', [
-            'transactions' => $transactions
+            'transactions' => $transactions,
+            'totalRevenue' => $totalRevenue,
+            'totalProfit' => $totalProfit,
+            'totalTransactions' => $totalTransactions,
+            'profitMargin' => $profitMargin,
+            'revenueGrowth' => $revenueGrowth,
+            'profitGrowth' => $profitGrowth,
+            'transactionsGrowth' => $transactionsGrowth,
+            'marginGrowth' => $marginGrowth,
         ]);
     }
 

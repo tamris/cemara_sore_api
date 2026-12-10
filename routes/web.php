@@ -17,6 +17,7 @@ use App\Livewire\Customer\CustomerOrder;
 use App\Livewire\Customer\CustomerPayment;
 use App\Livewire\Customer\CustomerStatus;
 use App\Http\Middleware\IsAdmin;
+use App\Http\Middleware\IsSupervisorOrAdmin;
 
 // Coming Soon Teaser Page (always previewable at /coming-soon)
 Route::view('/coming-soon', 'coming-soon')->name('coming-soon');
@@ -76,13 +77,17 @@ Route::middleware(['auth', 'active'])->group(function () {
         return redirect()->route('login')->with('success', 'Anda telah berhasil keluar dari sistem POS.');
     })->name('logout');
 
+    Route::middleware(IsSupervisorOrAdmin::class)->group(function () {
+        Route::get('/supervisor/dashboard', \App\Livewire\Supervisor\SupervisorDashboard::class)->name('supervisor.dashboard');
+        Route::get('/ingredients', \App\Livewire\Ingredients\IngredientIndex::class)->name('ingredients.index');
+    });
+
     Route::middleware(IsAdmin::class)->group(function () {
 
         Route::get('/dashboard', Dashboard::class)->name('dashboard');
         Route::get('/products', ProductIndex::class)->name('products.index');
         Route::get('/categories', CategoryIndex::class)->name('categories.index');
         Route::get('/addons', AddonIndex::class)->name('addons.index');
-        Route::get('/ingredients', \App\Livewire\Ingredients\IngredientIndex::class)->name('ingredients.index');
         Route::get('/stock-management', StockIndex::class)->name('stock-management.index');
         Route::get('/hpp-management', \App\Livewire\Hpp\HppIndex::class)->name('hpp.index');
         Route::get('/reports', ReportIndex::class)->name('reports.index');

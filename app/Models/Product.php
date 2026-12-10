@@ -16,7 +16,6 @@ class Product extends Model
         'sku',
         'description',
         'price',
-        'barcode',
         'harga_beli',
         'operational_cost',
         'ai_pricing_data',

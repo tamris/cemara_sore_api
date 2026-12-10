@@ -35,6 +35,7 @@
                                     class="appearance-none w-full pl-3.5 pr-9 py-2 text-xs sm:text-sm font-medium border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer transition-colors">
                                     <option value="">Semua Jabatan</option>
                                     <option value="admin">Administrator</option>
+                                    <option value="supervisor">Supervisor</option>
                                     <option value="kasir">Kasir (Staf)</option>
                                 </select>
                                 <svg class="w-4 h-4 text-stone-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -139,6 +140,10 @@
                                     @if(in_array($user->role, ['admin', 'owner'], true))
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#102F15]/10 dark:bg-[#D8CBB7]/15 text-[#102F15] dark:text-[#D8CBB7]">
                                             {{ $user->role === 'owner' ? 'Owner' : 'Administrator' }}
+                                        </span>
+                                    @elseif($user->role === 'supervisor')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                            Supervisor
                                         </span>
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-stone-100 dark:bg-white/[0.07] text-stone-700 dark:text-stone-300">
@@ -298,15 +303,25 @@
                         <div>
                             <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Jabatan</label>
                             <div class="relative">
-                                <select wire:model="role"
+                                <select wire:model.live="role"
                                     class="appearance-none block w-full pl-3.5 pr-9 py-2 text-sm font-medium border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer">
                                     <option value="kasir">Kasir (Staf)</option>
+                                    <option value="supervisor">Supervisor (Operasional Outlet)</option>
                                     <option value="admin">Administrator (Pemilik)</option>
                                 </select>
                                 <svg class="w-4 h-4 text-stone-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                 </svg>
                             </div>
+                            <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5">
+                                @if($role === 'supervisor')
+                                    Akses Transaksi (Void hari ini saja), Shift Kasir, dan Bahan Baku &amp; Stok Opname. Tanpa POS &amp; Laporan Keuangan.
+                                @elseif($role === 'admin')
+                                    Akses penuh Dashboard, Katalog, HPP, Laporan Keuangan, Analisis, dan Pengaturan.
+                                @else
+                                    Akses Kasir (POS), Transaksi shift sendiri, dan Shift Saya.
+                                @endif
+                            </p>
                             @error('role') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
 

@@ -70,7 +70,7 @@ class TransactionIndex extends Component
               ->orWhere('payment_status', 'paid');
         });
 
-        if (auth()->check() && !in_array(auth()->user()->role, ['admin', 'owner'], true)) {
+        if (auth()->check() && !in_array(auth()->user()->role, ['admin', 'owner', 'supervisor'], true)) {
             $query->where(function($q) {
                 $q->where('user_id', auth()->id())
                   ->orWhere('order_source', 'self_order');
@@ -97,7 +97,7 @@ class TransactionIndex extends Component
               ->orWhere('payment_status', 'paid');
         });
 
-        if (auth()->check() && !in_array(auth()->user()->role, ['admin', 'owner'], true)) {
+        if (auth()->check() && !in_array(auth()->user()->role, ['admin', 'owner', 'supervisor'], true)) {
             $query->where(function($q) {
                 $q->where('user_id', auth()->id())
                   ->orWhere('order_source', 'self_order');
@@ -117,9 +117,18 @@ class TransactionIndex extends Component
         }
 
         $isAdmin = auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true);
+        $isSupervisor = auth()->check() && auth()->user()->role === 'supervisor';
 
-        // Validasi khusus kasir: hanya boleh membatalkan jika shift transaksi masih AKTIF (Open)
-        if (!$isAdmin) {
+        if ($isSupervisor) {
+            if (!$transaction->created_at || !$transaction->created_at->isToday()) {
+                $this->dispatch('show-toast', [
+                    'type' => 'error',
+                    'message' => 'Supervisor hanya dapat membatalkan (Void) transaksi hari ini. Hubungi Admin/Owner untuk transaksi sebelumnya.'
+                ]);
+                return;
+            }
+        } elseif (!$isAdmin) {
+            // Validasi khusus kasir: hanya boleh membatalkan jika shift transaksi masih AKTIF (Open)
             if (!$transaction->shift || $transaction->shift->status !== 'open') {
                 $this->dispatch('show-toast', [
                     'type' => 'error', 
@@ -152,6 +161,7 @@ class TransactionIndex extends Component
         if (!$this->cancelTransactionId) return;
 
         $isAdmin = auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true);
+        $isSupervisor = auth()->check() && auth()->user()->role === 'supervisor';
         $transaction = Transaction::with('shift')->find($this->cancelTransactionId);
 
         if (!$transaction || $transaction->status === 'cancelled') {
@@ -160,8 +170,17 @@ class TransactionIndex extends Component
             return;
         }
 
-        // Cek kembali proteksi shift kasir
-        if (!$isAdmin) {
+        // Cek proteksi role: Supervisor hanya boleh void transaksi hari ini; Kasir hanya transaksi miliknya di shift aktif
+        if ($isSupervisor) {
+            if (!$transaction->created_at || !$transaction->created_at->isToday()) {
+                $this->dispatch('show-toast', [
+                    'type' => 'error',
+                    'message' => 'Supervisor hanya dapat membatalkan (Void) transaksi hari ini. Hubungi Admin/Owner untuk transaksi sebelumnya.'
+                ]);
+                $this->closeCancelModal();
+                return;
+            }
+        } elseif (!$isAdmin) {
             if ($transaction->user_id !== auth()->id() && $transaction->order_source !== 'self_order') {
                 $this->dispatch('show-toast', ['type' => 'error', 'message' => 'Anda tidak memiliki hak akses membatalkan transaksi ini.']);
                 $this->closeCancelModal();
@@ -218,6 +237,8 @@ class TransactionIndex extends Component
     public function render()
     {
         $isAdmin = auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true);
+        $isSupervisor = auth()->check() && auth()->user()->role === 'supervisor';
+        $canViewAll = $isAdmin || $isSupervisor;
         $userId = auth()->id();
 
         $query = Transaction::with(['user', 'cancelledBy', 'shift'])->latest();
@@ -229,8 +250,8 @@ class TransactionIndex extends Component
               ->orWhere('payment_status', 'paid');
         });
 
-        // Jika bukan admin (kasir), tampilkan transaksi kasir yang bersangkutan + transaksi self-order
-        if (!$isAdmin) {
+        // Jika bukan admin/supervisor (kasir), tampilkan transaksi kasir yang bersangkutan + transaksi self-order
+        if (!$canViewAll) {
             $query->where(function($q) use ($userId) {
                 $q->where('user_id', $userId)
                   ->orWhere('order_source', 'self_order');
@@ -275,7 +296,7 @@ class TransactionIndex extends Component
                   ->orWhere('payment_status', 'paid');
             });
 
-        if (!$isAdmin) {
+        if (!$canViewAll) {
             $todayQuery->where(function($q) use ($userId) {
                 $q->where('user_id', $userId)
                   ->orWhere('order_source', 'self_order');
@@ -293,7 +314,7 @@ class TransactionIndex extends Component
                   ->orWhere('payment_status', 'paid');
             });
 
-        if (!$isAdmin) {
+        if (!$canViewAll) {
             $yesterdayQuery->where(function($q) use ($userId) {
                 $q->where('user_id', $userId)
                   ->orWhere('order_source', 'self_order');
@@ -320,7 +341,7 @@ class TransactionIndex extends Component
                   ->orWhere('payment_status', 'paid');
             });
 
-        if (!$isAdmin) {
+        if (!$canViewAll) {
             $prevQuery->where(function($q) use ($userId) {
                 $q->where('user_id', $userId)
                   ->orWhere('order_source', 'self_order');
@@ -354,6 +375,7 @@ class TransactionIndex extends Component
             'countGrowth' => $countGrowth,
             'averageGrowth' => $averageGrowth,
             'isAdmin' => $isAdmin,
+            'isSupervisor' => $isSupervisor,
         ]);
     }
 

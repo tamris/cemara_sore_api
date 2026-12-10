@@ -30,7 +30,6 @@ class ProductIndex extends Component
     public $price = '';
     public $image;
     public $oldImage;
-    public $barcode = '';
     public $harga_beli = '';
     public $is_active = true;
     public $isEdit = false;
@@ -41,13 +40,11 @@ class ProductIndex extends Component
         'sku.required' => 'SKU wajib diisi',
         'sku.unique' => 'SKU sudah digunakan pada menu aktif',
         'category_id.required' => 'Kategori wajib dipilih',
-        'barcode.unique' => 'Barcode ini sudah terdaftar di menu lain.',
         'price.required' => 'Harga jual wajib diisi',
         'price.numeric' => 'Harga jual harus berupa angka',
-        'harga_beli.required' => 'Harga beli (modal) wajib diisi',
         'harga_beli.numeric' => 'Harga beli harus berupa angka',
         'image.image' => 'File harus berupa gambar',
-        'image.max' => 'Ukuran gambar maksimal 2MB',
+        'image.max' => 'Ukuran gambar maksimal 5MB',
     ];
 
     public function updatingSearch()
@@ -159,7 +156,7 @@ class ProductIndex extends Component
 
     public function resetForm()
     {
-        $this->reset(['name', 'sku', 'category_id', 'description', 'price', 'harga_beli', 'image', 'oldImage', 'productId', 'isEdit', 'barcode']);
+        $this->reset(['name', 'sku', 'category_id', 'description', 'price', 'harga_beli', 'image', 'oldImage', 'productId', 'isEdit']);
         $this->price = '';
         $this->harga_beli = '';
         $this->is_active = true;
@@ -197,35 +194,31 @@ class ProductIndex extends Component
         }
 
         $skuRule = Rule::unique('products', 'sku')->whereNull('deleted_at');
-        $barcodeRule = Rule::unique('products', 'barcode')->whereNull('deleted_at');
 
         if ($this->isEdit && $this->productId) {
             $skuRule = $skuRule->ignore($this->productId);
-            $barcodeRule = $barcodeRule->ignore($this->productId);
         }
 
         $this->validate([
             'name' => 'required|min:3',
             'sku' => ['required', $skuRule],
-            'barcode' => ['nullable', 'string', $barcodeRule],
             'category_id' => 'required|exists:categories,id',
             'price' => 'required|numeric|min:0',
-            'harga_beli' => 'required|numeric|min:0',
+            'harga_beli' => 'nullable|numeric|min:0',
             'description' => 'nullable',
             'image' => 'nullable|image|max:5120',
             'is_active' => 'boolean',
         ], $this->messages);
 
-        $barcodeValue = empty(trim($this->barcode)) ? null : $this->barcode;
+        $hppValue = ($this->harga_beli === '' || $this->harga_beli === null) ? 0 : (float) $this->harga_beli;
 
         $data = [
             'name' => $this->name,
             'sku' => $this->sku,
-            'barcode' => $barcodeValue,
             'category_id' => $this->category_id,
             'description' => $this->description,
-            'price' => $this->price,
-            'harga_beli' => $this->harga_beli,
+            'price' => (float) $this->price,
+            'harga_beli' => $hppValue,
             'is_active' => (bool) $this->is_active,
         ];
 
@@ -263,11 +256,10 @@ class ProductIndex extends Component
         $this->productId = $product->id;
         $this->name = $product->name;
         $this->sku = $product->sku;
-        $this->barcode = $product->barcode;
         $this->category_id = $product->category_id;
         $this->description = $product->description;
         $this->price = (int) $product->price;
-        $this->harga_beli = (int) $product->harga_beli;
+        $this->harga_beli = (float) $product->harga_beli > 0 ? (int) $product->harga_beli : '';
         $this->is_active = (bool) $product->is_active;
         $this->oldImage = $product->image;
         $this->isEdit = true;
@@ -355,8 +347,7 @@ class ProductIndex extends Component
         if ($this->search) {
             $query->where(function ($q) {
                 $q->where('products.name', 'like', '%' . $this->search . '%')
-                    ->orWhere('products.sku', 'like', '%' . $this->search . '%')
-                    ->orWhere('products.barcode', 'like', '%' . $this->search . '%');
+                    ->orWhere('products.sku', 'like', '%' . $this->search . '%');
             });
         }
 

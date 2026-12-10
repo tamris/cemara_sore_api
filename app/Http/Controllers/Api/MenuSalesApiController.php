@@ -544,7 +544,6 @@ class MenuSalesApiController extends Controller
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'description' => $product->description,
-                'barcode' => $product->barcode,
                 'unit_price' => (float) $product->price,
                 'cost_price' => (float) $product->harga_beli,
                 'category' => [

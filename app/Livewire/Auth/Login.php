@@ -55,6 +55,10 @@ class Login extends Component
                 return redirect()->intended('/dashboard');
             }
 
+            if ($user->role === 'supervisor') {
+                return redirect()->intended('/supervisor/dashboard');
+            }
+
             return redirect()->intended('/pos');
         }
 

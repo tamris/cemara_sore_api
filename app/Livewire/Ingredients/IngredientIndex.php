@@ -297,6 +297,11 @@ class IngredientIndex extends Component
 
     public function deleteIngredient(int $id): void
     {
+        if (!in_array(auth()->user()?->role, ['admin', 'owner'], true)) {
+            $this->dispatch('show-toast', type: 'error', message: 'Hanya Admin/Owner yang dapat menghapus master bahan baku.');
+            return;
+        }
+
         $ingredient = Ingredient::withCount('productIngredients')->find($id);
         if (!$ingredient) return;
 

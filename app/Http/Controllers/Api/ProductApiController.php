@@ -35,13 +35,12 @@ class ProductApiController extends Controller
             ->with(['category:id,name', 'ingredients.ingredient:id,name,stock,unit'])
             ->orderBy('name', 'asc');
 
-        // Filter: Pencarian nama, SKU, atau barcode
+        // Filter: Pencarian nama atau SKU
         if ($request->filled('search')) {
             $search = trim($request->query('search'));
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%");
+                    ->orWhere('sku', 'like', "%{$search}%");
             });
         }
 
@@ -155,12 +154,10 @@ class ProductApiController extends Controller
         $payload = $this->preprocessRequestPayload($request);
 
         $skuRule = Rule::unique('products', 'sku')->whereNull('deleted_at');
-        $barcodeRule = Rule::unique('products', 'barcode')->whereNull('deleted_at');
 
         $validator = Validator::make($payload, [
             'name' => 'required|string|min:2|max:255',
             'sku' => ['nullable', 'string', 'max:50', $skuRule],
-            'barcode' => ['nullable', 'string', 'max:100', $barcodeRule],
             'category_id' => 'required|exists:categories,id',
             'price' => 'required|numeric|min:0',
             'harga_beli' => 'nullable|numeric|min:0',
@@ -186,7 +183,6 @@ class ProductApiController extends Controller
             'category_id.exists' => 'Kategori yang dipilih tidak valid.',
             'price.required' => 'Harga jual wajib diisi.',
             'sku.unique' => 'SKU sudah digunakan oleh produk lain.',
-            'barcode.unique' => 'Barcode sudah terdaftar pada produk lain.',
             'image.max' => 'Ukuran gambar maksimal adalah 5MB.',
         ]);
 
@@ -247,7 +243,6 @@ class ProductApiController extends Controller
                     'name' => trim($payload['name']),
                     'category_id' => (int) $payload['category_id'],
                     'sku' => $sku,
-                    'barcode' => !empty(trim((string) ($payload['barcode'] ?? ''))) ? trim($payload['barcode']) : null,
                     'description' => $payload['description'] ?? null,
                     'price' => (float) $payload['price'],
                     'harga_beli' => $finalHpp,
@@ -312,12 +307,10 @@ class ProductApiController extends Controller
         $payload = $this->preprocessRequestPayload($request);
 
         $skuRule = Rule::unique('products', 'sku')->ignore($product->id)->whereNull('deleted_at');
-        $barcodeRule = Rule::unique('products', 'barcode')->ignore($product->id)->whereNull('deleted_at');
 
         $validator = Validator::make($payload, [
             'name' => 'sometimes|required|string|min:2|max:255',
             'sku' => ['nullable', 'string', 'max:50', $skuRule],
-            'barcode' => ['nullable', 'string', 'max:100', $barcodeRule],
             'category_id' => 'sometimes|required|exists:categories,id',
             'price' => 'sometimes|required|numeric|min:0',
             'harga_beli' => 'nullable|numeric|min:0',
@@ -337,6 +330,8 @@ class ProductApiController extends Controller
             'target_penjualan_bulanan' => 'nullable|integer|min:1',
             'selected_tier' => 'nullable|string',
             'kenaikan_persen' => 'nullable|numeric|min:0|max:100',
+        ], [
+            'image.max' => 'Ukuran gambar maksimal adalah 5MB.',
         ]);
 
         if ($validator->fails()) {
@@ -354,9 +349,6 @@ class ProductApiController extends Controller
                 if (isset($payload['name'])) $dataToUpdate['name'] = trim($payload['name']);
                 if (isset($payload['category_id'])) $dataToUpdate['category_id'] = (int) $payload['category_id'];
                 if (isset($payload['sku'])) $dataToUpdate['sku'] = trim($payload['sku']);
-                if (array_key_exists('barcode', $payload)) {
-                    $dataToUpdate['barcode'] = !empty(trim((string) $payload['barcode'])) ? trim($payload['barcode']) : null;
-                }
                 if (array_key_exists('description', $payload)) $dataToUpdate['description'] = $payload['description'];
                 if (isset($payload['price'])) $dataToUpdate['price'] = (float) $payload['price'];
                 if (isset($payload['is_active'])) $dataToUpdate['is_active'] = (bool) $payload['is_active'];
@@ -596,7 +588,6 @@ class ProductApiController extends Controller
             'id' => $product->id,
             'name' => $product->name,
             'sku' => $product->sku,
-            'barcode' => $product->barcode,
             'category_id' => $product->category_id,
             'category_name' => $product->category?->name ?? 'Uncategorized',
             'description' => $product->description,

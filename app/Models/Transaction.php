@@ -152,26 +152,44 @@ class Transaction extends Model
         return '#' . $this->invoice_number;
     }
 
+    /**
+     * Nomor antrean / panggilan singkat untuk struk & tiket dapur (misal: #037).
+     */
+    public function getOrderNumberAttribute(): string
+    {
+        $invoice = (string) ($this->invoice_number ?? '');
+        if ($invoice !== '' && str_contains($invoice, '-')) {
+            $seq = substr($invoice, strrpos($invoice, '-') + 1);
+            if ($seq !== '' && ctype_digit($seq)) {
+                return '#' . str_pad((string) ((int) $seq), 3, '0', STR_PAD_LEFT);
+            }
+        }
+
+        return '#' . str_pad((string) ($this->id ?? 0), 3, '0', STR_PAD_LEFT);
+    }
+
     protected static function boot()
     {
         parent::boot();
 
         static::creating(function ($transaction) {
             if (!$transaction->invoice_number) {
-                $prefix = 'INV-' . date('Ymd') . '-';
+                $prefix = 'CS-' . date('ymd') . '-';
                 $latestTransaction = static::where('invoice_number', 'like', $prefix . '%')
+                    ->orderByRaw('LENGTH(invoice_number) DESC')
                     ->orderBy('invoice_number', 'desc')
                     ->lockForUpdate()
                     ->first();
 
                 if ($latestTransaction) {
-                    $lastNumber = (int) substr($latestTransaction->invoice_number, -4);
+                    $parts = explode('-', $latestTransaction->invoice_number);
+                    $lastNumber = (int) end($parts);
                     $nextNumber = $lastNumber + 1;
                 } else {
                     $nextNumber = 1;
                 }
 
-                $transaction->invoice_number = $prefix . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+                $transaction->invoice_number = $prefix . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
             }
 
             if (!$transaction->order_token) {

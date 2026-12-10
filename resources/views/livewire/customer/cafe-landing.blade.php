@@ -43,20 +43,9 @@
             {{-- Center Official Brand Lockup --}}
             <div class="flex items-center justify-start lg:justify-center">
                 <a href="{{ route('customer.landing') }}" class="flex items-center gap-2.5 group">
-                    @if(!empty($setting->shop_logo))
-                        <div class="w-9 h-9 rounded-lg bg-white/95 p-1 flex items-center justify-center overflow-hidden">
-                            <img src="{{ asset('storage/' . $setting->shop_logo) }}"
-                                 alt="{{ $setting->shop_name ?? 'Cemara Sore' }}"
-                                 class="w-full h-full object-contain">
-                        </div>
-                        <span class="font-heading font-black text-sm sm:text-base tracking-[0.18em] uppercase text-white">
-                            {{ $setting->shop_name ?? 'CEMARA SORE' }}
-                        </span>
-                    @else
-                        <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}"
-                             alt="Cemara Sore"
-                             class="h-10 sm:h-11 w-auto object-contain group-hover:opacity-90 transition">
-                    @endif
+                    <img src="{{ asset('images/brand/cemara-sore-logo-white.png') }}"
+                         alt="{{ $setting->shop_name ?? 'Cemara Sore' }}"
+                         class="h-10 sm:h-11 w-auto object-contain group-hover:opacity-90 transition">
                 </a>
             </div>
 

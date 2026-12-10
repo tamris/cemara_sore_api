@@ -25,12 +25,6 @@ class ShiftIndex extends Component
     public $search = '';
     
 
-    // Summary Cards (Admin)
-    public $totalShifts = 0;
-    public $totalCashSales = 0;
-    public $totalNonCashSales = 0;
-    public $totalDifference = 0;
-
     // Active Shift Session (Kasir)
     public $activeShift = null;
 
@@ -250,7 +244,7 @@ class ShiftIndex extends Component
 
     public function openDetailModal($shiftId)
     {
-        $isAdmin = auth()->user()->role === 'admin';
+        $isAdmin = in_array(auth()->user()->role, ['admin', 'owner', 'supervisor'], true);
         $shift = CashierShift::with(['user', 'transactions.details.product'])->find($shiftId);
 
         if ($shift && ($isAdmin || $shift->user_id === auth()->id())) {
@@ -267,7 +261,7 @@ class ShiftIndex extends Component
 
     public function render()
     {
-        $isAdmin = auth()->user()->role === 'admin';
+        $isAdmin = in_array(auth()->user()->role, ['admin', 'owner', 'supervisor'], true);
 
         if (!$isAdmin) {
             $this->checkActiveShift();
@@ -282,6 +276,10 @@ class ShiftIndex extends Component
                 'shifts' => $shifts,
                 'isAdmin' => false,
                 'cashiers' => collect(),
+                'totalShifts' => 0,
+                'totalCashSales' => 0,
+                'totalNonCashSales' => 0,
+                'totalDifference' => 0,
             ]);
         }
 
@@ -308,10 +306,10 @@ class ShiftIndex extends Component
 
         // Hitung Summary Cards dari data terfilter
         $summaryClone = clone $baseQuery;
-        $this->totalShifts = $summaryClone->count();
-        $this->totalCashSales = (float) $summaryClone->sum('cash_sales');
-        $this->totalNonCashSales = (float) ($summaryClone->sum('qris_sales') + $summaryClone->sum('transfer_sales'));
-        $this->totalDifference = (float) $summaryClone->sum('difference');
+        $totalShifts = $summaryClone->count();
+        $totalCashSales = (float) $summaryClone->sum('cash_sales');
+        $totalNonCashSales = (float) ($summaryClone->sum('qris_sales') + $summaryClone->sum('transfer_sales'));
+        $totalDifference = (float) $summaryClone->sum('difference');
 
         $shifts = $baseQuery->with(['user', 'transactions'])
             ->orderBy('start_time', 'desc')
@@ -325,6 +323,10 @@ class ShiftIndex extends Component
             'shifts' => $shifts,
             'cashiers' => $cashiers,
             'isAdmin' => true,
+            'totalShifts' => $totalShifts,
+            'totalCashSales' => $totalCashSales,
+            'totalNonCashSales' => $totalNonCashSales,
+            'totalDifference' => $totalDifference,
         ]);
     }
 }

@@ -209,6 +209,8 @@
                                             if ($transaction->status === 'completed') {
                                                 if ($isAdmin) {
                                                     $canCancelRow = true;
+                                                } elseif (!empty($isSupervisor)) {
+                                                    $canCancelRow = $transaction->created_at && $transaction->created_at->isToday();
                                                 } elseif ($transaction->user_id === auth()->id() && $transaction->shift && $transaction->shift->status === 'open') {
                                                     $canCancelRow = true;
                                                 }
@@ -381,6 +383,8 @@
                             if ($selectedTransaction->status === 'completed') {
                                 if ($isAdmin) {
                                     $canCancelModal = true;
+                                } elseif (!empty($isSupervisor)) {
+                                    $canCancelModal = $selectedTransaction->created_at && $selectedTransaction->created_at->isToday();
                                 } elseif ($selectedTransaction->user_id === auth()->id() && $selectedTransaction->shift && $selectedTransaction->shift->status === 'open') {
                                     $canCancelModal = true;
                                 }

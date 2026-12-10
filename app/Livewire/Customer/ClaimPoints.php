@@ -46,6 +46,7 @@ class ClaimPoints extends Component
         // Look up by claim token or invoice number
         $tx = Transaction::where('claim_token', $val)
             ->orWhere('invoice_number', $val)
+            ->orWhere('invoice_number', 'CS-' . $val)
             ->orWhere('invoice_number', 'INV-' . $val)
             ->orWhere('invoice_number', '#' . $val)
             ->first();
