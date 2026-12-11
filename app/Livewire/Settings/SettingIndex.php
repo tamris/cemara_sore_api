@@ -4,7 +4,9 @@ namespace App\Livewire\Settings;
 
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use App\Models\Product;
 use App\Models\Setting;
+use App\Models\SpinPrize;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -31,9 +33,22 @@ class SettingIndex extends Component
 
     // Pengaturan Loyalty & Poin
     public $point_enabled = true;
-    public $point_spend_per_point = 10000;
+    public $point_spend_per_point = 25000;
     public $point_exchange_rate = 1000;
-    public $point_min_redeem = 5;
+    public $point_min_redeem = 10;
+    public $spin_cost_points = 10;
+    public $voucher_expiry_days = 14;
+
+    // Modal Kelola Hadiah Spin Wheel
+    public $showPrizeModal = false;
+    public $editingPrizeId = null;
+    public $prizeName = '';
+    public $prizeType = 'discount_nominal';
+    public $prizeProductId = '';
+    public $prizeValue = 5000;
+    public $prizeWeight = 15;
+    public $prizeColor = '#102F15';
+    public $prizeIsActive = true;
 
     // Pengaturan Pajak (Tax)
     public $tax_enabled = false;
@@ -59,9 +74,11 @@ class SettingIndex extends Component
             $this->shop_logo = $setting->shop_logo;
             $this->show_logo_receipt = (bool) ($setting->show_logo_receipt ?? true);
             $this->point_enabled = (bool) ($setting->point_enabled ?? true);
-            $this->point_spend_per_point = (int) ($setting->point_spend_per_point ?? 10000);
+            $this->point_spend_per_point = (int) ($setting->point_spend_per_point ?? 25000);
             $this->point_exchange_rate = (int) ($setting->point_exchange_rate ?? 1000);
-            $this->point_min_redeem = (int) ($setting->point_min_redeem ?? 5);
+            $this->point_min_redeem = (int) ($setting->point_min_redeem ?? 10);
+            $this->spin_cost_points = (int) ($setting->spin_cost_points ?? 10);
+            $this->voucher_expiry_days = (int) ($setting->voucher_expiry_days ?? 14);
             $this->tax_enabled = (bool) ($setting->tax_enabled ?? false);
             $this->tax_name = $setting->tax_name ?: 'PB1';
             $rate = (float) ($setting->tax_rate ?? 10);
@@ -138,9 +155,11 @@ class SettingIndex extends Component
             'auto_print_kitchen' => $this->auto_print_kitchen,
             'show_logo_receipt' => (bool) $this->show_logo_receipt,
             'point_enabled' => (bool) $this->point_enabled,
-            'point_spend_per_point' => max(1, (int) $this->point_spend_per_point),
+            'point_spend_per_point' => max(0, (int) $this->point_spend_per_point),
             'point_exchange_rate' => max(1, (int) $this->point_exchange_rate),
-            'point_min_redeem' => max(1, (int) $this->point_min_redeem),
+            'point_min_redeem' => max(1, (int) $this->spin_cost_points),
+            'spin_cost_points' => max(1, (int) $this->spin_cost_points),
+            'voucher_expiry_days' => max(1, (int) $this->voucher_expiry_days),
             'tax_enabled' => (bool) $this->tax_enabled,
             'tax_name' => trim((string) $this->tax_name) ?: 'PB1',
             'tax_rate' => max(0, min(100, (float) $this->tax_rate)),
@@ -246,13 +265,127 @@ class SettingIndex extends Component
         }
     }
 
+    public function openPrizeModal(?int $id = null)
+    {
+        $this->resetValidation();
+        if ($id) {
+            $prize = SpinPrize::find($id);
+            if (!$prize) {
+                return;
+            }
+            $this->editingPrizeId = $prize->id;
+            $this->prizeName = $prize->name;
+            $this->prizeType = $prize->type;
+            $this->prizeProductId = $prize->product_id ? (string) $prize->product_id : '';
+            $this->prizeValue = (float) $prize->value;
+            $this->prizeWeight = (int) $prize->weight;
+            $this->prizeColor = $prize->color ?: '#102F15';
+            $this->prizeIsActive = (bool) $prize->is_active;
+        } else {
+            $palette = ['#102F15', '#D8CBB7', '#194320', '#B89B72', '#24522C', '#8F7048'];
+            $count = SpinPrize::count();
+            $this->editingPrizeId = null;
+            $this->prizeName = '';
+            $this->prizeType = 'discount_nominal';
+            $this->prizeProductId = '';
+            $this->prizeValue = 5000;
+            $this->prizeWeight = 15;
+            $this->prizeColor = $palette[$count % count($palette)];
+            $this->prizeIsActive = true;
+        }
+
+        $this->showPrizeModal = true;
+    }
+
+    public function closePrizeModal()
+    {
+        $this->showPrizeModal = false;
+        $this->editingPrizeId = null;
+    }
+
+    public function savePrize()
+    {
+        $rules = [
+            'prizeName' => 'required|string|min:2|max:120',
+            'prizeType' => 'required|in:free_product,discount_percent,discount_nominal,merchandise',
+            'prizeWeight' => 'required|integer|min:1|max:1000',
+            'prizeColor' => 'required|string|max:20',
+        ];
+
+        if ($this->prizeType === 'free_product') {
+            $rules['prizeProductId'] = 'required|exists:products,id';
+        } elseif ($this->prizeType === 'discount_percent') {
+            $rules['prizeValue'] = 'required|numeric|min:1|max:100';
+        } elseif ($this->prizeType === 'discount_nominal') {
+            $rules['prizeValue'] = 'required|numeric|min:500';
+        }
+
+        $this->validate($rules, [
+            'prizeName.required' => 'Nama hadiah wajib diisi.',
+            'prizeProductId.required' => 'Pilih menu yang digratiskan.',
+            'prizeValue.min' => 'Nominal/persen hadiah tidak valid.',
+            'prizeWeight.min' => 'Bobot peluang minimal 1.',
+        ]);
+
+        $payload = [
+            'name' => trim($this->prizeName),
+            'type' => $this->prizeType,
+            'product_id' => $this->prizeType === 'free_product' ? (int) $this->prizeProductId : null,
+            'value' => in_array($this->prizeType, ['discount_percent', 'discount_nominal'], true)
+                ? (float) $this->prizeValue
+                : 0,
+            'weight' => (int) $this->prizeWeight,
+            'color' => $this->prizeColor ?: '#102F15',
+            'is_active' => (bool) $this->prizeIsActive,
+        ];
+
+        if ($this->editingPrizeId) {
+            SpinPrize::where('id', $this->editingPrizeId)->update($payload);
+            session()->flash('success', "Hadiah '{$payload['name']}' berhasil diperbarui.");
+        } else {
+            $payload['sort_order'] = (int) SpinPrize::max('sort_order') + 1;
+            SpinPrize::create($payload);
+            session()->flash('success', "Hadiah '{$payload['name']}' ditambahkan ke Spin Wheel.");
+        }
+
+        $this->closePrizeModal();
+    }
+
+    public function togglePrizeActive(int $id)
+    {
+        $prize = SpinPrize::find($id);
+        if ($prize) {
+            $prize->update(['is_active' => !$prize->is_active]);
+        }
+    }
+
+    public function deletePrize(int $id)
+    {
+        $prize = SpinPrize::find($id);
+        if ($prize) {
+            $name = $prize->name;
+            $prize->delete();
+            session()->flash('success', "Hadiah '{$name}' dihapus dari Spin Wheel.");
+        }
+    }
+
     public function render()
     {
+        $spinPrizes = SpinPrize::with('product:id,name,price')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $totalActiveWeight = (int) $spinPrizes->where('is_active', true)->sum('weight');
+
         return view('livewire.settings.setting-index', [
             'midtransServerKey' => config('midtrans.server_key'),
             'midtransClientKey' => config('midtrans.client_key'),
             'midtransMerchantId' => config('midtrans.merchant_id'),
             'midtransIsProduction' => config('midtrans.is_production', false),
+            'spinPrizes' => $spinPrizes,
+            'totalActiveWeight' => $totalActiveWeight,
+            'menuProducts' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'price']),
         ]);
     }
 }

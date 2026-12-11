@@ -25,7 +25,7 @@
                     <div class="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
                         {{-- Member / Loyalty Status --}}
                         @if($memberFound || $customerId)
-                            <div class="p-3.5 bg-stone-50 dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/10 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="p-3.5 bg-stone-50 dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/10 rounded-xl flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <div class="w-9 h-9 rounded-full bg-[#102F15] dark:bg-[#D8CBB7] text-white dark:text-[#0D1A0F] flex items-center justify-center font-bold text-xs shrink-0">
                                         {{ strtoupper(substr($customerName ?: 'M', 0, 1)) }}
@@ -37,17 +37,12 @@
                                         </div>
                                         <p class="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5 tabular-nums">
                                             Saldo {{ $customerPointsBalance }} poin
-                                            <span class="text-stone-400 dark:text-stone-500 font-normal">(Rp {{ number_format(\App\Services\LoyaltyService::calculatePointValue($customerPointsBalance), 0, ',', '.') }})</span>
+                                            @if($pointsToEarn > 0)
+                                                <span class="text-stone-400 dark:text-stone-500 font-normal">&middot; +{{ $pointsToEarn }} poin dari nota ini</span>
+                                            @endif
                                         </p>
                                     </div>
                                 </div>
-
-                                @if($customerPointsBalance > 0)
-                                    <button type="button" wire:click="toggleUsePoints"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer shrink-0 {{ $usePoints ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-white dark:bg-[#1B2220] text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-white/10 hover:bg-stone-50 dark:hover:bg-white/10' }}">
-                                        <span>{{ $usePoints ? 'Tukar ' . $pointsToRedeem . ' Poin (-Rp ' . number_format($pointsDiscountAmount, 0, ',', '.') . ')' : 'Gunakan Poin' }}</span>
-                                    </button>
-                                @endif
                             </div>
                         @else
                             <div class="px-3.5 py-2.5 bg-stone-50 dark:bg-white/[0.02] border border-stone-200/80 dark:border-white/10 rounded-xl flex items-center justify-between gap-2 text-xs">
@@ -60,6 +55,63 @@
                             </div>
                         @endif
 
+                        {{-- Redeem Voucher Digital (Spin Wheel) --}}
+                        <div class="p-3.5 bg-stone-50 dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/10 rounded-xl space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-300">Voucher Member (Spin Wheel)</span>
+                                @if(!empty($appliedVoucherCode))
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Terverifikasi</span>
+                                @endif
+                            </div>
+
+                            @if(!empty($appliedVoucherCode))
+                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30">
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-bold text-emerald-900 dark:text-emerald-200 truncate">
+                                            <span class="font-mono">{{ $appliedVoucherCode }}</span> &middot; {{ $appliedVoucherTitle }}
+                                        </div>
+                                        <div class="text-[11px] text-emerald-700 dark:text-emerald-400">
+                                            Milik: {{ $appliedVoucherOwner }}
+                                            @if($voucherDiscountAmount > 0)
+                                                &middot; Potongan Rp {{ number_format($voucherDiscountAmount, 0, ',', '.') }}
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <button type="button" wire:click="removeVoucher"
+                                        class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer shrink-0">
+                                        Hapus
+                                    </button>
+                                </div>
+                            @else
+                                <div class="flex gap-2">
+                                    <input type="text" wire:model="voucherCodeInput"
+                                        wire:keydown.enter.prevent="applyVoucher"
+                                        placeholder="Masukkan kode (misal: VCR-7K2M)"
+                                        class="flex-1 px-3 py-2 text-xs font-mono uppercase border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                    <button type="button" wire:click="applyVoucher"
+                                        class="px-3.5 py-2 rounded-lg bg-[#102F15] hover:bg-[#194320] dark:bg-[#D8CBB7] dark:hover:bg-white text-white dark:text-[#0D1A0F] text-xs font-semibold transition-colors cursor-pointer shrink-0">
+                                        Pakai
+                                    </button>
+                                </div>
+
+                                @if(!empty($customerActiveVouchers))
+                                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                                        @foreach($customerActiveVouchers as $av)
+                                            <button type="button" wire:click="applyVoucher('{{ $av['code'] }}')"
+                                                class="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] hover:border-[#102F15] dark:hover:border-[#D8CBB7] text-[11px] text-stone-700 dark:text-stone-200 transition cursor-pointer">
+                                                <span class="font-mono font-bold text-[#102F15] dark:text-[#D8CBB7]">{{ $av['code'] }}</span>
+                                                <span class="text-stone-500 dark:text-stone-400"> · {{ $av['title'] }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                @if(!empty($voucherError))
+                                    <p class="text-[11px] font-medium text-rose-600 dark:text-rose-400">{{ $voucherError }}</p>
+                                @endif
+                            @endif
+                        </div>
+
                         {{-- Total Tagihan --}}
                         <div class="bg-[#102F15]/[0.04] dark:bg-[#D8CBB7]/[0.06] p-4 rounded-xl text-center border border-[#102F15]/15 dark:border-[#D8CBB7]/20">
                             <p class="text-[11px] text-stone-500 dark:text-stone-400 font-semibold uppercase tracking-wider">Total Tagihan</p>
@@ -71,14 +123,9 @@
                                     {{ $taxMode === 'include' ? 'Sudah termasuk' : 'Termasuk' }} {{ $taxName }} {{ \App\Services\TaxService::formatRate((float) $tax) }}% ({{ $taxMode === 'exclude' ? '+' : '' }}Rp {{ number_format($taxAmount, 0, ',', '.') }})
                                 </p>
                             @endif
-                            @if($pointsDiscountAmount > 0)
-                                <p class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 tabular-nums">
-                                    Hemat Rp {{ number_format($pointsDiscountAmount, 0, ',', '.') }} dari penukaran {{ $pointsToRedeem }} poin
-                                </p>
-                            @endif
-                            @if($memberFound && $pointsToEarn > 0)
-                                <p class="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
-                                    Transaksi ini menghasilkan +{{ $pointsToEarn }} poin
+                            @if($voucherDiscountAmount > 0)
+                                <p class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                                    Hemat Rp {{ number_format($voucherDiscountAmount, 0, ',', '.') }} dari voucher {{ $appliedVoucherCode }}
                                 </p>
                             @endif
                         </div>

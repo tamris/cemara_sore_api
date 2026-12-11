@@ -37,6 +37,8 @@ class Transaction extends Model
         'points_earned',
         'points_redeemed',
         'points_discount_amount',
+        'voucher_code',
+        'voucher_discount',
         'claim_token',
         'points_claimed_at',
         'payment_status',
@@ -57,6 +59,7 @@ class Transaction extends Model
         'points_earned' => 'integer',
         'points_redeemed' => 'integer',
         'points_discount_amount' => 'decimal:2',
+        'voucher_discount' => 'decimal:2',
         'points_claimed_at' => 'datetime',
         'cancelled_at' => 'datetime',
     ];

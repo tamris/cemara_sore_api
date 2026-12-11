@@ -725,10 +725,10 @@
                         05 / Member Cemara Sore
                     </span>
                     <h2 class="font-heading font-black text-3xl sm:text-4xl uppercase tracking-[-0.02em] mt-2">
-                        Kumpulkan Poinnya.
+                        Kumpulkan Poin, Putar Hadiahnya.
                     </h2>
                     <p class="text-xs sm:text-sm text-[#999999] mt-3 leading-relaxed">
-                        Tiap kali jajan di Cemara Sore, poin otomatis masuk lewat nomor WhatsApp atau struk belanja. Nanti bisa langsung dipakai buat potongan.
+                        Tiap kali jajan di Cemara Sore, poin otomatis masuk lewat nomor WhatsApp atau struk belanja. Kumpulkan {{ $setting->spin_cost_points ?? 10 }} poin untuk putar Spin Wheel &mdash; 100% pasti dapat voucher hadiah.
                     </p>
                 </div>
 
@@ -743,9 +743,9 @@
                     </div>
                     <div class="mt-10 flex items-end justify-between gap-4">
                         <div>
-                            <span class="text-[9px] font-heading uppercase tracking-[0.22em] text-[#D8CBB7]/65 block">Kartu Member Digital</span>
+                            <span class="text-[9px] font-heading uppercase tracking-[0.22em] text-[#D8CBB7]/65 block">Kartu Member &amp; Spin Wheel</span>
                             <span class="font-heading font-bold text-sm sm:text-base tracking-[0.12em] text-white uppercase mt-1 block">
-                                Tukar Poin Jadi Potongan
+                                Putar Spin &middot; 100% Voucher Hadiah
                             </span>
                         </div>
                         <div class="w-10 h-7 rounded-md bg-gradient-to-br from-[#EFE6D7] via-[#D8CBB7] to-[#A9987F] opacity-90"></div>
@@ -755,7 +755,7 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <a href="{{ route('customer.member') }}"
                        class="px-7 py-3.5 rounded-full bg-[#D8CBB7] hover:bg-white text-[#102F15] font-heading font-black text-[11px] uppercase tracking-[0.18em] transition flex items-center gap-2">
-                        <span>Cek Poin Saya</span>
+                        <span>Cek Poin &amp; Spin</span>
                         <i class="fas fa-arrow-right text-[9px]"></i>
                     </a>
                     <a href="{{ route('customer.claim') }}"

@@ -53,6 +53,16 @@ class PosIndex extends Component
     public $customerSearchResults = [];
     public $showCustomerDropdown = false;
 
+    // Voucher Digital Spin Wheel State
+    public $voucherCodeInput = '';
+    public $appliedVoucherCode = '';
+    public $appliedVoucherTitle = '';
+    public $appliedVoucherOwner = '';
+    public $appliedVoucherType = '';
+    public $voucherDiscountAmount = 0;
+    public $voucherError = '';
+    public $customerActiveVouchers = [];
+
     // Shift Management State
     public $activeShift = null;
     public $showStartShiftModal = false;
@@ -669,6 +679,14 @@ class PosIndex extends Component
         $this->memberFound = false;
         $this->customerSearchResults = [];
         $this->showCustomerDropdown = false;
+        $this->voucherCodeInput = '';
+        $this->appliedVoucherCode = '';
+        $this->appliedVoucherTitle = '';
+        $this->appliedVoucherOwner = '';
+        $this->appliedVoucherType = '';
+        $this->voucherDiscountAmount = 0;
+        $this->voucherError = '';
+        $this->customerActiveVouchers = [];
         $this->currentOpenBillId = null;
         $this->currentOpenBillInvoice = '';
         $this->loadProducts();
@@ -681,25 +699,33 @@ class PosIndex extends Component
         $discountPercent = is_numeric($this->discount) ? max(0, min(100, (float) $this->discount)) : 0;
         $discountAmount = round(($this->subtotal * $discountPercent) / 100);
 
-        // Poin Diskon (Loyalty)
-        if ($this->usePoints && $this->customerId && $this->customerPointsBalance > 0) {
-            $setting = \App\Services\LoyaltyService::getSetting();
-            $exchangeRate = max(1, (float) ($setting->point_exchange_rate ?? 1000));
-            $sisaBayar = max(0, $this->subtotal - $discountAmount);
-            $maxAllowedPoints = (int) floor($sisaBayar / $exchangeRate);
-            $this->pointsToRedeem = min($this->customerPointsBalance, $maxAllowedPoints);
-            $this->pointsDiscountAmount = \App\Services\LoyaltyService::calculatePointValue($this->pointsToRedeem, $setting);
+        // Penukaran poin langsung di POS dinonaktifkan (poin dipakai untuk Spin Wheel -> Voucher Digital)
+        $this->usePoints = false;
+        $this->pointsToRedeem = 0;
+        $this->pointsDiscountAmount = 0;
+
+        // Recalculate Voucher Digital Spin Wheel jika terpasang
+        if (!empty($this->appliedVoucherCode)) {
+            $vCheck = \App\Services\LoyaltyService::validateVoucherCode($this->appliedVoucherCode, $this->cart, (float) $this->subtotal);
+            if ($vCheck['valid']) {
+                $this->voucherDiscountAmount = (float) $vCheck['discount_amount'];
+            } else {
+                $this->appliedVoucherCode = '';
+                $this->appliedVoucherTitle = '';
+                $this->appliedVoucherOwner = '';
+                $this->appliedVoucherType = '';
+                $this->voucherDiscountAmount = 0;
+            }
         } else {
-            $this->pointsToRedeem = 0;
-            $this->pointsDiscountAmount = 0;
+            $this->voucherDiscountAmount = 0;
         }
 
         // Pajak otomatis mengikuti Pengaturan Toko (Exclude atau Include)
         $taxConfig = $this->loadTaxConfig();
         $taxCalc = TaxService::calculate(
             (float) $this->subtotal,
-            (float) $discountAmount,
-            (float) $this->pointsDiscountAmount,
+            (float) ($discountAmount + $this->voucherDiscountAmount),
+            0.0,
             $taxConfig
         );
 
@@ -767,9 +793,94 @@ class PosIndex extends Component
             $this->memberFound = true;
             $this->showCustomerDropdown = false;
             $this->customerSearchResults = [];
+            $this->loadCustomerActiveVouchers($customer->id);
             $this->calculateTotal();
             $this->notify('success', "Member '{$customer->name}' terpilih (Saldo: {$customer->points_balance} Poin).");
         }
+    }
+
+    public function loadCustomerActiveVouchers(?int $customerId): void
+    {
+        if (!$customerId) {
+            $this->customerActiveVouchers = [];
+            return;
+        }
+
+        $this->customerActiveVouchers = \App\Models\MemberVoucher::with('product:id,name,price')
+            ->where('customer_id', $customerId)
+            ->where('status', 'active')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->latest()
+            ->take(5)
+            ->get()
+            ->map(fn ($v) => [
+                'code' => $v->code,
+                'title' => $v->title,
+                'benefit' => $v->benefit_label,
+                'expires_at' => $v->expires_at?->format('d M Y') ?? '-',
+            ])
+            ->toArray();
+    }
+
+    public function applyVoucher(?string $code = null)
+    {
+        $this->voucherError = '';
+        $targetCode = strtoupper(trim((string) ($code ?? $this->voucherCodeInput)));
+
+        if ($targetCode === '') {
+            $this->voucherError = 'Masukkan kode voucher terlebih dahulu.';
+            return;
+        }
+
+        $res = \App\Services\LoyaltyService::validateVoucherCode($targetCode, $this->cart, (float) $this->subtotal);
+
+        if (!$res['valid']) {
+            $this->voucherError = $res['message'];
+            return;
+        }
+
+        // Jika voucher gratis menu dan menu belum ada di keranjang, tambahkan otomatis agar HPP & stok bahan baku terpotong akurat
+        if (!empty($res['needs_product_id'])) {
+            $this->addToCart($res['needs_product_id']);
+            $res = \App\Services\LoyaltyService::validateVoucherCode($targetCode, $this->cart, (float) $this->subtotal);
+        }
+
+        // Auto-pilih member pemilik voucher jika belum dipilih di POS
+        if (!$this->customerId && !empty($res['customer_id'])) {
+            $owner = \App\Models\Customer::find($res['customer_id']);
+            if ($owner) {
+                $this->customerId = $owner->id;
+                $this->customerName = $owner->name;
+                $this->customerPhone = $owner->phone;
+                $this->customerPointsBalance = (int) $owner->points_balance;
+                $this->memberFound = true;
+                $this->loadCustomerActiveVouchers($owner->id);
+            }
+        }
+
+        $this->voucherCodeInput = $res['code'];
+        $this->appliedVoucherCode = $res['code'];
+        $this->appliedVoucherTitle = $res['title'];
+        $this->appliedVoucherOwner = $res['customer_name'];
+        $this->appliedVoucherType = $res['type'];
+        $this->voucherDiscountAmount = (float) $res['discount_amount'];
+
+        $this->calculateTotal();
+        $this->notify('success', "Voucher {$res['code']} ({$res['title']}) diterapkan!");
+    }
+
+    public function removeVoucher()
+    {
+        $this->voucherCodeInput = '';
+        $this->appliedVoucherCode = '';
+        $this->appliedVoucherTitle = '';
+        $this->appliedVoucherOwner = '';
+        $this->appliedVoucherType = '';
+        $this->voucherDiscountAmount = 0;
+        $this->voucherError = '';
+        $this->calculateTotal();
     }
 
     public function clearCustomer()
@@ -782,6 +893,7 @@ class PosIndex extends Component
         $this->usePoints = false;
         $this->pointsToRedeem = 0;
         $this->pointsDiscountAmount = 0;
+        $this->customerActiveVouchers = [];
         $this->showCustomerDropdown = false;
         $this->customerSearchResults = [];
         $this->calculateTotal();
@@ -789,22 +901,8 @@ class PosIndex extends Component
 
     public function toggleUsePoints()
     {
-        $this->usePoints = !$this->usePoints;
-        if ($this->usePoints && $this->customerPointsBalance <= 0) {
-            $this->usePoints = false;
-            $this->notify('error', 'Pelanggan belum memiliki saldo poin.');
-            return;
-        }
-
-        $setting = \App\Services\LoyaltyService::getSetting();
-        $minRedeem = (int) ($setting->point_min_redeem ?? 5);
-        if ($this->usePoints && $this->customerPointsBalance < $minRedeem) {
-            $this->usePoints = false;
-            $this->notify('error', "Minimal penukaran poin adalah {$minRedeem} poin (Saldo pelanggan: {$this->customerPointsBalance} poin).");
-            return;
-        }
-
-        $this->calculateTotal();
+        $this->usePoints = false;
+        $this->notify('info', 'Poin member sekarang ditukar melalui Spin Wheel untuk mendapatkan Voucher Digital.');
     }
 
     public function openMobileCart() { $this->showMobileCart = true; }
@@ -1147,12 +1245,31 @@ class PosIndex extends Component
         DB::beginTransaction();
         try {
             $discountPercent = max(0, min(100, (float) $this->discount));
-            $finalDiscountAmount = round(($this->subtotal * $discountPercent) / 100);
+            $manualDiscountAmount = round(($this->subtotal * $discountPercent) / 100);
+
+            // Re-validasi Voucher Digital secara ketat di server sebelum commit
+            $appliedVoucherModel = null;
+            $finalVoucherCode = null;
+            $finalVoucherDiscount = 0.0;
+            if (!empty($this->appliedVoucherCode)) {
+                $vCheck = \App\Services\LoyaltyService::validateVoucherCode($this->appliedVoucherCode, $this->cart, (float) $this->subtotal);
+                if (!$vCheck['valid']) {
+                    DB::rollBack();
+                    $this->voucherError = $vCheck['message'];
+                    $this->notify('error', $vCheck['message']);
+                    return;
+                }
+                $appliedVoucherModel = $vCheck['voucher'];
+                $finalVoucherCode = $appliedVoucherModel->code;
+                $finalVoucherDiscount = (float) $vCheck['discount_amount'];
+            }
+
+            $finalDiscountAmount = $manualDiscountAmount + $finalVoucherDiscount;
 
             $shiftId = $this->activeShift?->id;
             $isFromOpenBill = !empty($this->currentOpenBillId);
 
-            // 1. Loyalty & Membership Processing
+            // 1. Loyalty & Membership Processing (Flat 1 Poin per transaksi eligible)
             $customerId = null;
             $customerPhone = !empty($this->customerPhone) ? \App\Services\LoyaltyService::normalizePhone($this->customerPhone) : null;
             $customerName = !empty($this->customerName) ? trim($this->customerName) : null;
@@ -1167,12 +1284,6 @@ class PosIndex extends Component
                 $customerId = $customerModel->id;
                 $customerName = $customerModel->name;
                 $customerPhone = $customerModel->phone;
-
-                if ($this->usePoints && $this->pointsToRedeem > 0) {
-                    $pointsRedeemed = $this->pointsToRedeem;
-                    $pointsDiscountAmount = (float) $this->pointsDiscountAmount;
-                }
-
                 $pointsEarned = \App\Services\LoyaltyService::calculateEarnedPoints((float) $this->subtotal);
             } else {
                 $pointsEarned = \App\Services\LoyaltyService::calculateEarnedPoints((float) $this->subtotal);
@@ -1182,7 +1293,7 @@ class PosIndex extends Component
             }
 
             // Pajak otomatis dari Pengaturan Toko
-            $taxCalc = TaxService::calculate((float) $this->subtotal, $finalDiscountAmount, $pointsDiscountAmount, $this->loadTaxConfig());
+            $taxCalc = TaxService::calculate((float) $this->subtotal, $finalDiscountAmount, 0.0, $this->loadTaxConfig());
             $finalTaxAmount = $taxCalc['tax_amount'];
             $finalTaxName = $finalTaxAmount > 0 ? $taxCalc['name'] : null;
             $finalTaxRate = $taxCalc['rate'];
@@ -1220,6 +1331,8 @@ class PosIndex extends Component
                         'points_earned' => $pointsEarned,
                         'points_redeemed' => $pointsRedeemed,
                         'points_discount_amount' => $pointsDiscountAmount,
+                        'voucher_code' => $finalVoucherCode,
+                        'voucher_discount' => $finalVoucherDiscount,
                         'claim_token' => $claimToken,
                         'status' => 'completed',
                         'payment_status' => 'paid',
@@ -1249,6 +1362,8 @@ class PosIndex extends Component
                         'points_earned' => $pointsEarned,
                         'points_redeemed' => $pointsRedeemed,
                         'points_discount_amount' => $pointsDiscountAmount,
+                        'voucher_code' => $finalVoucherCode,
+                        'voucher_discount' => $finalVoucherDiscount,
                         'claim_token' => $claimToken,
                         'status' => 'completed',
                         'payment_status' => 'paid',
@@ -1277,6 +1392,8 @@ class PosIndex extends Component
                     'points_earned' => $pointsEarned,
                     'points_redeemed' => $pointsRedeemed,
                     'points_discount_amount' => $pointsDiscountAmount,
+                    'voucher_code' => $finalVoucherCode,
+                    'voucher_discount' => $finalVoucherDiscount,
                     'claim_token' => $claimToken,
                     'status' => 'completed',
                     'payment_status' => 'paid',
@@ -1300,25 +1417,19 @@ class PosIndex extends Component
                 ]);
             }
 
-            // Eksekusi mutasi poin customer
-            if ($customerModel) {
-                if ($pointsRedeemed > 0) {
-                    \App\Services\LoyaltyService::redeemPoints(
-                        $customerModel,
-                        $pointsRedeemed,
-                        $transaction,
-                        "Tukar {$pointsRedeemed} poin di POS Kasir (#{$transaction->invoice_number})"
-                    );
-                }
+            // Kunci & tandai voucher digital sebagai terpakai secara atomic (anti pakai ulang)
+            if ($appliedVoucherModel) {
+                \App\Services\LoyaltyService::markVoucherUsed($appliedVoucherModel, $transaction, auth()->id());
+            }
 
-                if ($pointsEarned > 0) {
-                    \App\Services\LoyaltyService::addPoints(
-                        $customerModel,
-                        $pointsEarned,
-                        $transaction,
-                        "Poin transaksi kasir #{$transaction->invoice_number}"
-                    );
-                }
+            // Eksekusi mutasi poin customer
+            if ($customerModel && $pointsEarned > 0) {
+                \App\Services\LoyaltyService::addPoints(
+                    $customerModel,
+                    $pointsEarned,
+                    $transaction,
+                    "Poin transaksi kasir #{$transaction->invoice_number}"
+                );
             }
 
             DB::commit();

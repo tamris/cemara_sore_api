@@ -310,12 +310,12 @@
                                 </div>
                             </section>
 
-                            {{-- SECTION 6: LOYALTY & POIN MEMBER --}}
+                            {{-- SECTION 6: LOYALTY & SPIN WHEEL MEMBER --}}
                             <section class="space-y-4 pt-6 border-t border-stone-100 dark:border-white/[0.06]">
                                 <div class="flex items-center justify-between gap-4">
                                     <div>
-                                        <h3 class="text-xs font-semibold text-stone-900 dark:text-white uppercase tracking-wider">Loyalty & Poin Member</h3>
-                                        <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Perolehan poin transaksi dan aturan penukaran member</p>
+                                        <h3 class="text-xs font-semibold text-stone-900 dark:text-white uppercase tracking-wider">Loyalty & Spin Wheel Member</h3>
+                                        <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">1 poin flat per transaksi eligible, dikumpulkan untuk putar Spin Wheel berhadiah voucher digital</p>
                                     </div>
                                     <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                         <input type="checkbox" wire:model.live="point_enabled" class="sr-only peer">
@@ -324,7 +324,7 @@
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 p-4 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02]">
-                                    {{-- Kelipatan Belanja (IDR Formatted) --}}
+                                    {{-- Minimal Belanja (1 Poin Flat) --}}
                                     <div x-data="{
                                         raw: @entangle('point_spend_per_point').live,
                                         display: '',
@@ -342,54 +342,104 @@
                                             });
                                         }
                                     }">
-                                        <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Kelipatan Belanja</label>
+                                        <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Minimal Belanja (1 Poin)</label>
                                         <div class="relative">
                                             <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-stone-400 pointer-events-none">Rp</span>
                                             <input type="text" inputmode="numeric" x-model="display" @input="format($event.target.value)"
                                                 class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white"
-                                                placeholder="10.000">
+                                                placeholder="25.000">
                                         </div>
-                                        <span class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 block tabular-nums">Tiap Rp {{ number_format($point_spend_per_point ?: 10000, 0, ',', '.') }} = 1 poin</span>
+                                        <span class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 block tabular-nums">Belanja ≥ Rp {{ number_format($point_spend_per_point ?: 25000, 0, ',', '.') }} = 1 poin</span>
                                     </div>
 
-                                    {{-- Nilai Tukar 1 Poin (IDR Formatted) --}}
-                                    <div x-data="{
-                                        raw: @entangle('point_exchange_rate').live,
-                                        display: '',
-                                        format(val) {
-                                            let clean = String(val ?? '').replace(/\D/g, '');
-                                            this.display = clean ? new Intl.NumberFormat('id-ID').format(clean) : '';
-                                            this.raw = clean ? parseInt(clean, 10) : 0;
-                                        },
-                                        init() {
-                                            this.display = this.raw ? new Intl.NumberFormat('id-ID').format(this.raw) : '';
-                                            this.$watch('raw', (v) => {
-                                                let clean = String(v ?? '').replace(/\D/g, '');
-                                                let fmt = clean ? new Intl.NumberFormat('id-ID').format(clean) : '';
-                                                if (this.display !== fmt) this.display = fmt;
-                                            });
-                                        }
-                                    }">
-                                        <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Nilai Tukar 1 Poin</label>
-                                        <div class="relative">
-                                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-stone-400 pointer-events-none">Rp</span>
-                                            <input type="text" inputmode="numeric" x-model="display" @input="format($event.target.value)"
-                                                class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white"
-                                                placeholder="1.000">
-                                        </div>
-                                        <span class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 block tabular-nums">1 poin = Rp {{ number_format($point_exchange_rate ?: 1000, 0, ',', '.') }}</span>
-                                    </div>
-
-                                    {{-- Minimal Poin Tukar --}}
+                                    {{-- Biaya Putar Spin Wheel --}}
                                     <div>
-                                        <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Minimal Poin Tukar</label>
+                                        <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Biaya 1x Spin Wheel</label>
                                         <div class="relative">
-                                            <input type="number" wire:model.live="point_min_redeem" min="1" step="1"
+                                            <input type="number" wire:model.live="spin_cost_points" min="1" step="1"
                                                 class="w-full pl-3 pr-12 py-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white"
-                                                placeholder="5">
+                                                placeholder="10">
                                             <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-medium text-stone-400 pointer-events-none">poin</span>
                                         </div>
-                                        <span class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 block tabular-nums">Minimal {{ $point_min_redeem ?: 5 }} poin</span>
+                                        <span class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 block tabular-nums">{{ $spin_cost_points ?: 10 }} poin = 1x putar (100% hadiah)</span>
+                                    </div>
+
+                                    {{-- Masa Berlaku Voucher --}}
+                                    <div>
+                                        <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Masa Berlaku Voucher</label>
+                                        <div class="relative">
+                                            <input type="number" wire:model.live="voucher_expiry_days" min="1" step="1"
+                                                class="w-full pl-3 pr-12 py-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102F15]/20 focus:border-[#102F15] dark:focus:border-[#D8CBB7] bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white"
+                                                placeholder="14">
+                                            <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-medium text-stone-400 pointer-events-none">hari</span>
+                                        </div>
+                                        <span class="text-[11px] text-stone-500 dark:text-stone-400 mt-1 block tabular-nums">Berlaku {{ $voucher_expiry_days ?: 14 }} hari sejak spin</span>
+                                    </div>
+                                </div>
+
+                                {{-- Kelola Hadiah Spin Wheel --}}
+                                <div class="p-4 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02] space-y-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <span class="block text-xs font-semibold text-stone-900 dark:text-white">Daftar Hadiah Spin Wheel</span>
+                                            <span class="text-[11px] text-stone-500 dark:text-stone-400">Semua slot berhadiah (tanpa zonk). Peluang dihitung otomatis dari bobot hadiah aktif.</span>
+                                        </div>
+                                        <button type="button" wire:click="openPrizeModal"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#102F15] hover:bg-[#194320] dark:bg-[#D8CBB7] dark:hover:bg-white text-white dark:text-[#0D1A0F] text-xs font-semibold transition-colors cursor-pointer">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                                            <span>Tambah Hadiah</span>
+                                        </button>
+                                    </div>
+
+                                    <div class="divide-y divide-stone-200/70 dark:divide-white/[0.06] rounded-lg border border-stone-200/80 dark:border-white/10 bg-white dark:bg-[#141A18] overflow-hidden">
+                                        @forelse($spinPrizes as $prize)
+                                            @php
+                                                $chancePct = ($prize->is_active && $totalActiveWeight > 0)
+                                                    ? round(($prize->weight / $totalActiveWeight) * 100, 1)
+                                                    : 0;
+                                            @endphp
+                                            <div class="px-3.5 py-2.5 flex items-center justify-between gap-3 {{ $prize->is_active ? '' : 'opacity-50' }}">
+                                                <div class="flex items-center gap-2.5 min-w-0">
+                                                    <span class="w-3 h-3 rounded-full shrink-0 border border-black/15" style="background-color: {{ $prize->color }}"></span>
+                                                    <div class="min-w-0">
+                                                        <div class="text-xs font-semibold text-stone-900 dark:text-white truncate">{{ $prize->name }}</div>
+                                                        <div class="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                                                            {{ $prize->type_label }} · {{ $prize->benefit_summary }}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200" title="Bobot: {{ $prize->weight }}">
+                                                        {{ $prize->is_active ? number_format($chancePct, 1, ',', '.') . '%' : 'Nonaktif' }}
+                                                    </span>
+
+                                                    <button type="button" wire:click="togglePrizeActive({{ $prize->id }})"
+                                                        title="{{ $prize->is_active ? 'Nonaktifkan hadiah' : 'Aktifkan hadiah' }}"
+                                                        class="p-1.5 rounded-lg border border-stone-200 dark:border-white/10 text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-white/10 transition-colors cursor-pointer">
+                                                        @if($prize->is_active)
+                                                            <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                                        @else
+                                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"/></svg>
+                                                        @endif
+                                                    </button>
+
+                                                    <button type="button" wire:click="openPrizeModal({{ $prize->id }})" title="Edit hadiah"
+                                                        class="p-1.5 rounded-lg border border-stone-200 dark:border-white/10 text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-white/10 transition-colors cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg>
+                                                    </button>
+
+                                                    <button type="button" onclick="confirmDeletePrize({{ $prize->id }}, @js($prize->name))" title="Hapus hadiah"
+                                                        class="p-1.5 rounded-lg border border-stone-200 dark:border-white/10 text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        @empty
+                                            <div class="px-4 py-6 text-center text-xs text-stone-400">
+                                                Belum ada hadiah Spin Wheel. Klik "Tambah Hadiah" untuk memulai.
+                                            </div>
+                                        @endforelse
                                     </div>
                                 </div>
                             </section>
@@ -627,6 +677,105 @@
             </div>
         </main>
     </div>
+
+    {{-- MODAL TAMBAH / EDIT HADIAH SPIN WHEEL --}}
+    @if($showPrizeModal)
+        <div class="fixed inset-0 z-50 overflow-y-auto" @keydown.window.escape="$wire.closePrizeModal()" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen p-4">
+                <div class="fixed inset-0 bg-black/60 backdrop-blur-[2px]" wire:click="closePrizeModal"></div>
+
+                <div class="relative bg-white dark:bg-[#151B19] rounded-2xl w-full max-w-md border border-stone-200 dark:border-white/10 shadow-2xl overflow-hidden">
+                    <div class="px-5 py-4 border-b border-stone-200/80 dark:border-white/10 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-stone-900 dark:text-white">
+                            {{ $editingPrizeId ? 'Edit Hadiah Spin Wheel' : 'Tambah Hadiah Spin Wheel' }}
+                        </h3>
+                        <button type="button" wire:click="closePrizeModal" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/5 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Nama Hadiah <span class="text-rose-500">*</span></label>
+                            <input type="text" wire:model="prizeName" placeholder="Contoh: Gratis Americano / Diskon 10%"
+                                class="w-full px-3.5 py-2 text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                            @error('prizeName') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Jenis Hadiah</label>
+                                <select wire:model.live="prizeType"
+                                    class="w-full px-3 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                    <option value="discount_nominal">Potongan Nominal (Rp)</option>
+                                    <option value="discount_percent">Diskon Persen (%)</option>
+                                    <option value="free_product">Gratis Menu</option>
+                                    <option value="merchandise">Hadiah Fisik / Merch</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Bobot Peluang</label>
+                                <input type="number" wire:model="prizeWeight" min="1" max="1000"
+                                    class="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                @error('prizeWeight') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+
+                        @if($prizeType === 'free_product')
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Pilih Menu Gratis <span class="text-rose-500">*</span></label>
+                                <select wire:model="prizeProductId"
+                                    class="w-full px-3 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                    <option value="">-- Pilih Menu --</option>
+                                    @foreach($menuProducts as $mp)
+                                        <option value="{{ $mp->id }}">{{ $mp->name }} (Rp {{ number_format($mp->price, 0, ',', '.') }})</option>
+                                    @endforeach
+                                </select>
+                                @error('prizeProductId') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                        @elseif($prizeType === 'discount_percent')
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Persentase Diskon (%)</label>
+                                <input type="number" wire:model="prizeValue" min="1" max="100" step="1"
+                                    class="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                @error('prizeValue') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                        @elseif($prizeType === 'discount_nominal')
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Nominal Potongan (Rp)</label>
+                                <input type="number" wire:model="prizeValue" min="500" step="500"
+                                    class="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                @error('prizeValue') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+                        @endif
+
+                        <div>
+                            <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Warna Slot Roda</label>
+                            <div class="flex items-center gap-2">
+                                @foreach(['#102F15', '#D8CBB7', '#194320', '#B89B72', '#24522C', '#8F7048', '#2E4C3B', '#A68356'] as $swatch)
+                                    <button type="button" wire:click="$set('prizeColor', '{{ $swatch }}')"
+                                        class="w-7 h-7 rounded-full border-2 transition-transform cursor-pointer {{ $prizeColor === $swatch ? 'border-stone-900 dark:border-white scale-110' : 'border-transparent' }}"
+                                        style="background-color: {{ $swatch }}"></button>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-3.5 border-t border-stone-200/80 dark:border-white/10 flex justify-end gap-2">
+                        <button type="button" wire:click="closePrizeModal"
+                            class="px-4 py-2 rounded-lg border border-stone-200 dark:border-white/10 text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5 cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="button" wire:click="savePrize"
+                            class="px-4 py-2 rounded-lg bg-[#102F15] hover:bg-[#194320] dark:bg-[#D8CBB7] dark:hover:bg-white text-white dark:text-[#0D1A0F] text-xs font-semibold cursor-pointer">
+                            Simpan Hadiah
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
 
 @push('scripts')
@@ -640,6 +789,17 @@
             variant: 'danger'
         });
         if (ok) @this.call('removeLogo');
+    }
+
+    async function confirmDeletePrize(id, name) {
+        const ok = await window.cemaraConfirm({
+            title: 'Hapus Hadiah Spin Wheel?',
+            message: 'Hadiah "' + name + '" akan dihapus dari roda Spin Wheel. Voucher yang sudah dimiliki member tetap berlaku.',
+            confirmText: 'Ya, Hapus',
+            cancelText: 'Batal',
+            variant: 'danger'
+        });
+        if (ok) @this.call('deletePrize', id);
     }
 </script>
 @endpush

@@ -30,4 +30,19 @@ class Customer extends Model
     {
         return $this->hasMany(CustomerPointHistory::class)->latest();
     }
+
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(MemberVoucher::class)->latest();
+    }
+
+    public function activeVouchers(): HasMany
+    {
+        return $this->hasMany(MemberVoucher::class)
+            ->where('status', 'active')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->latest();
+    }
 }
