@@ -405,6 +405,9 @@
                                                         <div class="text-xs font-semibold text-stone-900 dark:text-white truncate">{{ $prize->name }}</div>
                                                         <div class="text-[11px] text-stone-500 dark:text-stone-400 truncate">
                                                             {{ $prize->type_label }} · {{ $prize->benefit_summary }}
+                                                            @if($prize->stock !== null)
+                                                                · <span class="{{ $prize->stock === 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : '' }}">Sisa {{ $prize->stock }}</span>
+                                                            @endif
                                                         </div>
                                                     </div>
                                                 </div>
@@ -702,23 +705,30 @@
                             @error('prizeName') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Jenis Hadiah</label>
-                                <select wire:model.live="prizeType"
-                                    class="w-full px-3 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
-                                    <option value="discount_nominal">Potongan Nominal (Rp)</option>
-                                    <option value="discount_percent">Diskon Persen (%)</option>
-                                    <option value="free_product">Gratis Menu</option>
-                                    <option value="merchandise">Hadiah Fisik / Merch</option>
-                                </select>
-                            </div>
+                        <div>
+                            <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Jenis Hadiah</label>
+                            <select wire:model.live="prizeType"
+                                class="w-full px-3 py-2 text-xs sm:text-sm border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                <option value="discount_nominal">Potongan Nominal (Rp)</option>
+                                <option value="discount_percent">Diskon Persen (%)</option>
+                                <option value="free_product">Gratis Menu</option>
+                                <option value="merchandise">Hadiah Fisik / Merch</option>
+                            </select>
+                        </div>
 
+                        <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Bobot Peluang</label>
                                 <input type="number" wire:model="prizeWeight" min="1" max="1000"
                                     class="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
                                 @error('prizeWeight') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Kuota Stok (Opsional)</label>
+                                <input type="number" wire:model="prizeStock" min="0" max="100000" placeholder="Tanpa batas"
+                                    class="w-full px-3 py-2 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                @error('prizeStock') <span class="text-rose-600 dark:text-rose-400 text-xs mt-1 block">{{ $message }}</span> @enderror
                             </div>
                         </div>
 

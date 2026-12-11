@@ -656,6 +656,9 @@ class AdminApiController extends Controller
             $transaction->cancelled_reason = trim($request->input('reason'));
             $transaction->save();
 
+            // Cabut poin loyalty & invalidate QR claim_token secara atomic
+            \App\Services\LoyaltyService::reversePointsForVoidTransaction($transaction, $adminUser ? $adminUser->id : null);
+
             // Automatic & atomic shift recalculation
             if ($transaction->shift) {
                 $transaction->shift->recalculateTotals();

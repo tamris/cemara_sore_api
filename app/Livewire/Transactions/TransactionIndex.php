@@ -209,6 +209,9 @@ class TransactionIndex extends Component
             $transaction->cancelled_reason = $fullReason;
             $transaction->save();
 
+            // Cabut poin loyalty & invalidate QR claim_token secara atomic (anti point farming via void)
+            \App\Services\LoyaltyService::reversePointsForVoidTransaction($transaction, auth()->id());
+
             // Recalculate shift totals if shift is assigned
             if ($transaction->shift) {
                 $transaction->shift->recalculateTotals();

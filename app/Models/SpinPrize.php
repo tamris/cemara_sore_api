@@ -16,6 +16,7 @@ class SpinPrize extends Model
         'product_id',
         'value',
         'weight',
+        'stock',
         'color',
         'is_active',
         'sort_order',
@@ -24,6 +25,7 @@ class SpinPrize extends Model
     protected $casts = [
         'value' => 'decimal:2',
         'weight' => 'integer',
+        'stock' => 'integer',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];

@@ -7,6 +7,7 @@ use Livewire\WithFileUploads;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\SpinPrize;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -47,6 +48,7 @@ class SettingIndex extends Component
     public $prizeProductId = '';
     public $prizeValue = 5000;
     public $prizeWeight = 15;
+    public $prizeStock = '';
     public $prizeColor = '#102F15';
     public $prizeIsActive = true;
 
@@ -127,8 +129,19 @@ class SettingIndex extends Component
         $this->reset('new_logo');
     }
 
+    private function ensureAdmin(): void
+    {
+        abort_unless(
+            auth()->check() && in_array(auth()->user()->role, ['admin', 'owner'], true),
+            403,
+            'Akses ditolak. Hanya Admin/Owner yang diizinkan mengubah pengaturan.'
+        );
+    }
+
     public function update()
     {
+        $this->ensureAdmin();
+
         $this->validate([
             'shop_name' => 'required|string|max:255',
             'address' => 'required|string',
@@ -185,11 +198,30 @@ class SettingIndex extends Component
             $data['shop_logo'] = $this->shop_logo;
         }
 
+        $beforeLoyalty = $setting ? [
+            'point_enabled' => $setting->point_enabled,
+            'point_spend_per_point' => $setting->point_spend_per_point,
+            'spin_cost_points' => $setting->spin_cost_points,
+            'voucher_expiry_days' => $setting->voucher_expiry_days,
+        ] : null;
+
         if (!$setting) {
             Setting::create($data);
         } else {
             $setting->update($data);
         }
+
+        Log::info('[SECURITY_AUDIT] Loyalty & store settings updated', [
+            'user_id' => auth()->id(),
+            'ip' => request()->ip(),
+            'before_loyalty' => $beforeLoyalty,
+            'after_loyalty' => [
+                'point_enabled' => $data['point_enabled'],
+                'point_spend_per_point' => $data['point_spend_per_point'],
+                'spin_cost_points' => $data['spin_cost_points'],
+                'voucher_expiry_days' => $data['voucher_expiry_days'],
+            ],
+        ]);
 
         session()->flash('success', 'Pengaturan toko, logo & struk berhasil disimpan.');
     }
@@ -279,6 +311,7 @@ class SettingIndex extends Component
             $this->prizeProductId = $prize->product_id ? (string) $prize->product_id : '';
             $this->prizeValue = (float) $prize->value;
             $this->prizeWeight = (int) $prize->weight;
+            $this->prizeStock = $prize->stock !== null ? (string) $prize->stock : '';
             $this->prizeColor = $prize->color ?: '#102F15';
             $this->prizeIsActive = (bool) $prize->is_active;
         } else {
@@ -290,6 +323,7 @@ class SettingIndex extends Component
             $this->prizeProductId = '';
             $this->prizeValue = 5000;
             $this->prizeWeight = 15;
+            $this->prizeStock = '';
             $this->prizeColor = $palette[$count % count($palette)];
             $this->prizeIsActive = true;
         }
@@ -305,10 +339,13 @@ class SettingIndex extends Component
 
     public function savePrize()
     {
+        $this->ensureAdmin();
+
         $rules = [
             'prizeName' => 'required|string|min:2|max:120',
             'prizeType' => 'required|in:free_product,discount_percent,discount_nominal,merchandise',
             'prizeWeight' => 'required|integer|min:1|max:1000',
+            'prizeStock' => 'nullable|integer|min:0|max:100000',
             'prizeColor' => 'required|string|max:20',
         ];
 
@@ -325,7 +362,12 @@ class SettingIndex extends Component
             'prizeProductId.required' => 'Pilih menu yang digratiskan.',
             'prizeValue.min' => 'Nominal/persen hadiah tidak valid.',
             'prizeWeight.min' => 'Bobot peluang minimal 1.',
+            'prizeStock.integer' => 'Kuota stok hadiah harus berupa angka bulat.',
         ]);
+
+        $stockVal = ($this->prizeStock === '' || $this->prizeStock === null)
+            ? null
+            : max(0, (int) $this->prizeStock);
 
         $payload = [
             'name' => trim($this->prizeName),
@@ -335,16 +377,31 @@ class SettingIndex extends Component
                 ? (float) $this->prizeValue
                 : 0,
             'weight' => (int) $this->prizeWeight,
+            'stock' => $stockVal,
             'color' => $this->prizeColor ?: '#102F15',
             'is_active' => (bool) $this->prizeIsActive,
         ];
 
         if ($this->editingPrizeId) {
+            $before = SpinPrize::find($this->editingPrizeId)?->only(['name', 'type', 'value', 'weight', 'stock', 'is_active']);
             SpinPrize::where('id', $this->editingPrizeId)->update($payload);
+            Log::info('[SECURITY_AUDIT] SpinPrize updated', [
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+                'prize_id' => $this->editingPrizeId,
+                'before' => $before,
+                'after' => $payload,
+            ]);
             session()->flash('success', "Hadiah '{$payload['name']}' berhasil diperbarui.");
         } else {
             $payload['sort_order'] = (int) SpinPrize::max('sort_order') + 1;
-            SpinPrize::create($payload);
+            $created = SpinPrize::create($payload);
+            Log::info('[SECURITY_AUDIT] SpinPrize created', [
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+                'prize_id' => $created->id,
+                'after' => $payload,
+            ]);
             session()->flash('success', "Hadiah '{$payload['name']}' ditambahkan ke Spin Wheel.");
         }
 
@@ -353,18 +410,37 @@ class SettingIndex extends Component
 
     public function togglePrizeActive(int $id)
     {
+        $this->ensureAdmin();
+
         $prize = SpinPrize::find($id);
         if ($prize) {
-            $prize->update(['is_active' => !$prize->is_active]);
+            $before = (bool) $prize->is_active;
+            $prize->update(['is_active' => !$before]);
+            Log::info('[SECURITY_AUDIT] SpinPrize toggled', [
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+                'prize_id' => $prize->id,
+                'name' => $prize->name,
+                'is_active_before' => $before,
+                'is_active_after' => !$before,
+            ]);
         }
     }
 
     public function deletePrize(int $id)
     {
+        $this->ensureAdmin();
+
         $prize = SpinPrize::find($id);
         if ($prize) {
+            $snapshot = $prize->only(['id', 'name', 'type', 'value', 'weight', 'stock']);
             $name = $prize->name;
             $prize->delete();
+            Log::info('[SECURITY_AUDIT] SpinPrize deleted', [
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+                'deleted' => $snapshot,
+            ]);
             session()->flash('success', "Hadiah '{$name}' dihapus dari Spin Wheel.");
         }
     }

@@ -38,11 +38,13 @@ Route::middleware('selfOrder')->group(function () {
     Route::get('/order/status/{token}', CustomerStatus::class)->name('customer.status');
 });
 
-// Customer Loyalty & Membership Routes (Public)
-Route::get('/claim/{token?}', \App\Livewire\Customer\ClaimPoints::class)->name('customer.claim');
-Route::get('/c/{token?}', \App\Livewire\Customer\ClaimPoints::class);
-Route::get('/member', \App\Livewire\Customer\MemberCard::class)->name('customer.member');
-Route::get('/cek-poin', \App\Livewire\Customer\MemberCard::class);
+// Customer Loyalty & Membership Routes (Public, Rate-Limited)
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/claim/{token?}', \App\Livewire\Customer\ClaimPoints::class)->name('customer.claim');
+    Route::get('/c/{token?}', \App\Livewire\Customer\ClaimPoints::class);
+    Route::get('/member', \App\Livewire\Customer\MemberCard::class)->name('customer.member');
+    Route::get('/cek-poin', \App\Livewire\Customer\MemberCard::class);
+});
 
 // Midtrans Webhook Notification (stateless - avoid creating session rows per webhook)
 Route::post('/midtrans/callback', [\App\Http\Controllers\MidtransCallbackController::class, 'handle'])

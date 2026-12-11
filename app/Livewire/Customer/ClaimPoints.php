@@ -5,6 +5,7 @@ namespace App\Livewire\Customer;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Services\LoyaltyService;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -14,7 +15,6 @@ use Livewire\Attributes\Title;
 class ClaimPoints extends Component
 {
     public $token = '';
-    public $inputToken = '';
     public $phone = '';
     public $name = '';
     public $transaction = null;
@@ -34,32 +34,6 @@ class ClaimPoints extends Component
         }
     }
 
-    public function searchToken()
-    {
-        $val = trim($this->inputToken);
-        if (empty($val)) {
-            $this->errorMessage = 'Silakan masukkan kode klaim atau nomor struk.';
-            return;
-        }
-
-        $this->errorMessage = '';
-        // Look up by claim token or invoice number
-        $tx = Transaction::where('claim_token', $val)
-            ->orWhere('invoice_number', $val)
-            ->orWhere('invoice_number', 'CS-' . $val)
-            ->orWhere('invoice_number', 'INV-' . $val)
-            ->orWhere('invoice_number', '#' . $val)
-            ->first();
-
-        if ($tx && !empty($tx->claim_token)) {
-            $this->token = $tx->claim_token;
-            $this->loadTransaction();
-        } else {
-            $this->token = $val;
-            $this->loadTransaction();
-        }
-    }
-
     public function loadTransaction()
     {
         $this->errorMessage = '';
@@ -67,6 +41,11 @@ class ClaimPoints extends Component
 
         if (!$this->transaction) {
             $this->errorMessage = 'Struk atau kode klaim tidak ditemukan. Pastikan QR Code di struk ter-scan dengan benar.';
+            return;
+        }
+
+        if ($this->transaction->status !== 'completed' || $this->transaction->payment_status !== 'paid') {
+            $this->errorMessage = 'Struk ini tidak berlaku untuk klaim poin karena transaksi belum selesai atau telah dibatalkan.';
             return;
         }
 
@@ -94,6 +73,14 @@ class ClaimPoints extends Component
 
     public function submitClaim()
     {
+        $rateKey = 'claim-points:' . request()->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 10)) {
+            $seconds = RateLimiter::availableIn($rateKey);
+            $this->errorMessage = "Terlalu banyak percobaan klaim. Coba lagi dalam {$seconds} detik.";
+            return;
+        }
+        RateLimiter::hit($rateKey, 60);
+
         $this->validate([
             'phone' => 'required|min:8|max:20',
             'name' => 'required|min:2|max:50',

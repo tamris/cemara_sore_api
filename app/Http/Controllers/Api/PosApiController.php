@@ -849,17 +849,75 @@ class PosApiController extends Controller
             $items = $request->input('items', []);
             $openBillId = $request->input('open_bill_id');
 
-            // Calculate Subtotal from items
-            $subtotal = 0;
-            foreach ($items as $item) {
-                $subtotal += ((float) $item['price'] * (int) $item['quantity']);
-            }
-
             // 1. Loyalty & Membership Processing
             $setting = Setting::first();
             $pointEnabled = (bool) ($setting->point_enabled ?? true);
-            $exchangeRate = (int) ($setting->point_exchange_rate ?? 1000);
-            $minRedeem = (int) ($setting->point_min_redeem ?? 5);
+            $taxConfig = \App\Services\TaxService::getConfig($setting);
+
+            // Hitung Subtotal secara otoritatif dari harga DB (abaikan manipulasi price dari client)
+            $productIds = array_values(array_unique(array_filter(array_column($items, 'id'))));
+            $productsById = Product::whereIn('id', $productIds)->get()->keyBy('id');
+            $allAddonIds = [];
+            foreach ($items as $it) {
+                if (!empty($it['addons']) && is_array($it['addons'])) {
+                    foreach ($it['addons'] as $ad) {
+                        if (!empty($ad['id'])) {
+                            $allAddonIds[] = (int) $ad['id'];
+                        }
+                    }
+                }
+            }
+            $addonsById = !empty($allAddonIds)
+                ? Addon::whereIn('id', array_unique($allAddonIds))->get()->keyBy('id')
+                : collect();
+
+            $subtotal = 0;
+            $resolvedItems = [];
+            foreach ($items as $item) {
+                $product = $productsById->get($item['id']);
+                if (!$product) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Produk tidak ditemukan di katalog.',
+                    ], 422);
+                }
+
+                $unitBasePrice = \App\Services\TaxService::applyDisplayPrice((float) $product->price, $taxConfig);
+                $addonPriceSum = 0.0;
+                $addonCostSum = 0.0;
+                $verifiedAddons = [];
+
+                if (!empty($item['addons']) && is_array($item['addons'])) {
+                    foreach ($item['addons'] as $ad) {
+                        $addonModel = isset($ad['id']) ? $addonsById->get((int) $ad['id']) : null;
+                        if ($addonModel) {
+                            $addonPriceSum += (float) $addonModel->price;
+                            $addonCostSum += (float) ($addonModel->harga_beli ?? 0);
+                            $verifiedAddons[] = [
+                                'id' => $addonModel->id,
+                                'name' => $addonModel->name,
+                                'price' => (float) $addonModel->price,
+                            ];
+                        }
+                    }
+                }
+
+                $itemQty = max(1, (int) $item['quantity']);
+                $itemPrice = $unitBasePrice + $addonPriceSum;
+                $itemSubtotal = $itemPrice * $itemQty;
+                $subtotal += $itemSubtotal;
+
+                $resolvedItems[] = [
+                    'product' => $product,
+                    'quantity' => $itemQty,
+                    'price' => $itemPrice,
+                    'unit_cost' => (float) ($product->harga_beli ?? 0) + $addonCostSum,
+                    'subtotal' => $itemSubtotal,
+                    'notes' => $item['notes'] ?? null,
+                    'addons' => $verifiedAddons,
+                ];
+            }
 
             $customerModel = null;
             if ($customerId) {
@@ -874,32 +932,19 @@ class PosApiController extends Controller
                 $customerName = $customerModel->name;
             }
 
-            // Potongan Tukar Poin
-            $pointsRedeemed = 0;
-            $pointsDiscountAmount = 0;
-            if ($pointEnabled && $customerModel && $redeemPoints > 0) {
-                if ($redeemPoints < $minRedeem) {
-                    DB::rollBack();
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Minimal penukaran poin adalah {$minRedeem} poin.",
-                    ], 422);
-                }
-
-                if ($customerModel->points_balance < $redeemPoints) {
-                    DB::rollBack();
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Saldo poin member tidak mencukupi (Saldo: {$customerModel->points_balance} poin).",
-                    ], 422);
-                }
-
-                $pointsRedeemed = $redeemPoints;
-                $pointsDiscountAmount = (float) ($pointsRedeemed * $exchangeRate);
+            // Penukaran poin langsung di POS dinonaktifkan (wajib lewat Spin Wheel -> Voucher Digital)
+            if ($redeemPoints > 0) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Penukaran poin langsung di POS telah dinonaktifkan. Gunakan voucher digital hasil Spin Wheel.',
+                ], 422);
             }
 
-            $discountAmount = round(($subtotal * $discountPercent) / 100);
-            $taxConfig = \App\Services\TaxService::getConfig($setting);
+            $pointsRedeemed = 0;
+            $pointsDiscountAmount = 0;
+
+            $discountAmount = round(($subtotal * max(0, min(100, $discountPercent))) / 100);
             if ($taxConfig['enabled']) {
                 $taxCalc = \App\Services\TaxService::calculate((float) $subtotal, $discountAmount, $pointsDiscountAmount, $taxConfig);
                 $taxAmount = $taxCalc['tax_amount'];
@@ -1012,54 +1057,35 @@ class PosApiController extends Controller
                 ]);
             }
 
-            // Insert details & compute profit
-            foreach ($items as $item) {
-                $product = Product::find($item['id']);
-                $hargaBeli = $product ? (float) ($product->harga_beli ?? 0) : 0;
-                $itemPrice = (float) $item['price'];
-                $itemQty = (int) $item['quantity'];
-                $itemSubtotal = $itemPrice * $itemQty;
-
-                $totalAddonCost = 0;
-                if (!empty($item['addons'])) {
-                    $addonIds = array_column($item['addons'], 'id');
-                    $totalAddonCost = (float) Addon::whereIn('id', $addonIds)->sum('harga_beli');
-                }
-                $unitCost = $hargaBeli + $totalAddonCost;
+            // Insert details & compute profit (menggunakan harga otoritatif dari DB)
+            foreach ($resolvedItems as $rItem) {
+                $itemPrice = $rItem['price'];
+                $itemQty = $rItem['quantity'];
+                $unitCost = $rItem['unit_cost'];
+                $itemSubtotal = $rItem['subtotal'];
                 $itemProfit = ($itemPrice - $unitCost) * $itemQty;
 
                 TransactionDetail::create([
                     'transaction_id' => $transaction->id,
-                    'product_id' => $item['id'],
+                    'product_id' => $rItem['product']->id,
                     'quantity' => $itemQty,
                     'price' => $itemPrice,
                     'harga_beli' => $unitCost,
                     'subtotal' => $itemSubtotal,
                     'profit' => $itemProfit,
-                    'notes' => $item['notes'] ?? null,
-                    'addons' => !empty($item['addons']) ? $item['addons'] : null,
+                    'notes' => $rItem['notes'],
+                    'addons' => !empty($rItem['addons']) ? $rItem['addons'] : null,
                 ]);
             }
 
-            // 2. Eksekusi mutasi poin customer member
-            if ($customerModel) {
-                if ($pointsRedeemed > 0) {
-                    \App\Services\LoyaltyService::redeemPoints(
-                        $customerModel,
-                        $pointsRedeemed,
-                        $transaction,
-                        "Tukar {$pointsRedeemed} poin di POS Kasir (#{$transaction->invoice_number})"
-                    );
-                }
-
-                if ($pointsEarned > 0) {
-                    \App\Services\LoyaltyService::addPoints(
-                        $customerModel,
-                        $pointsEarned,
-                        $transaction,
-                        "Poin transaksi kasir #{$transaction->invoice_number}"
-                    );
-                }
+            // 2. Eksekusi mutasi poin customer member (1 poin flat jika eligible)
+            if ($customerModel && $pointsEarned > 0) {
+                \App\Services\LoyaltyService::addPoints(
+                    $customerModel,
+                    $pointsEarned,
+                    $transaction,
+                    "Poin transaksi kasir #{$transaction->invoice_number}"
+                );
             }
 
             DB::commit();

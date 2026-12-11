@@ -147,6 +147,15 @@
             letter-spacing: 1px;
             line-height: 1.15;
         }
+        /* qrcode.min.js creates both <canvas> and <img>; show only <img> to prevent duplicate stacked QR */
+        #qrcode-box canvas {
+            display: none !important;
+        }
+        #qrcode-box img {
+            display: block !important;
+            width: 105px;
+            height: 105px;
+        }
 
         /* METADATA */
         .meta-list {
@@ -481,6 +490,7 @@
             const claimUrl = @json(\App\Services\LoyaltyService::getClaimUrl($transaction->claim_token));
             const qrBox = document.getElementById('qrcode-box');
             if (qrBox && typeof QRCode !== 'undefined') {
+                qrBox.innerHTML = '';
                 new QRCode(qrBox, {
                     text: claimUrl,
                     width: 105,

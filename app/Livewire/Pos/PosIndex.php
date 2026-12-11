@@ -827,6 +827,15 @@ class PosIndex extends Component
     public function applyVoucher(?string $code = null)
     {
         $this->voucherError = '';
+
+        $rateKey = 'pos-voucher:' . (auth()->id() ?? request()->ip());
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($rateKey, 20)) {
+            $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn($rateKey);
+            $this->voucherError = "Terlalu banyak percobaan kode voucher. Coba lagi dalam {$seconds} detik.";
+            return;
+        }
+        \Illuminate\Support\Facades\RateLimiter::hit($rateKey, 60);
+
         $targetCode = strtoupper(trim((string) ($code ?? $this->voucherCodeInput)));
 
         if ($targetCode === '') {
@@ -834,7 +843,8 @@ class PosIndex extends Component
             return;
         }
 
-        $res = \App\Services\LoyaltyService::validateVoucherCode($targetCode, $this->cart, (float) $this->subtotal);
+        $expectedCustId = $this->customerId ? (int) $this->customerId : null;
+        $res = \App\Services\LoyaltyService::validateVoucherCode($targetCode, $this->cart, (float) $this->subtotal, $expectedCustId);
 
         if (!$res['valid']) {
             $this->voucherError = $res['message'];
@@ -844,7 +854,7 @@ class PosIndex extends Component
         // Jika voucher gratis menu dan menu belum ada di keranjang, tambahkan otomatis agar HPP & stok bahan baku terpotong akurat
         if (!empty($res['needs_product_id'])) {
             $this->addToCart($res['needs_product_id']);
-            $res = \App\Services\LoyaltyService::validateVoucherCode($targetCode, $this->cart, (float) $this->subtotal);
+            $res = \App\Services\LoyaltyService::validateVoucherCode($targetCode, $this->cart, (float) $this->subtotal, $expectedCustId);
         }
 
         // Auto-pilih member pemilik voucher jika belum dipilih di POS
@@ -1247,12 +1257,13 @@ class PosIndex extends Component
             $discountPercent = max(0, min(100, (float) $this->discount));
             $manualDiscountAmount = round(($this->subtotal * $discountPercent) / 100);
 
-            // Re-validasi Voucher Digital secara ketat di server sebelum commit
+            // Re-validasi & kunci baris Voucher Digital (lockForUpdate) SEBELUM membuat transaksi
             $appliedVoucherModel = null;
             $finalVoucherCode = null;
             $finalVoucherDiscount = 0.0;
             if (!empty($this->appliedVoucherCode)) {
-                $vCheck = \App\Services\LoyaltyService::validateVoucherCode($this->appliedVoucherCode, $this->cart, (float) $this->subtotal);
+                $expectedCustId = $this->customerId ? (int) $this->customerId : null;
+                $vCheck = \App\Services\LoyaltyService::validateVoucherCode($this->appliedVoucherCode, $this->cart, (float) $this->subtotal, $expectedCustId, true);
                 if (!$vCheck['valid']) {
                     DB::rollBack();
                     $this->voucherError = $vCheck['message'];

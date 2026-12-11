@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\SpinPrize;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -113,7 +114,8 @@ class LoyaltyService
             ]
         );
 
-        if (!empty($name) && $customer->name !== trim($name)) {
+        // Jangan menimpa nama member lama yang sudah tercatat kecuali masih default/kosong
+        if (!empty($name) && (empty($customer->name) || $customer->name === 'Pelanggan')) {
             $customer->update(['name' => trim($name)]);
         }
 
@@ -186,7 +188,7 @@ class LoyaltyService
     public static function generateClaimToken(): string
     {
         do {
-            $token = Str::upper(Str::random(8));
+            $token = strtoupper(bin2hex(random_bytes(8))); // 16 karakter acak kriptografis
         } while (Transaction::where('claim_token', $token)->exists());
 
         return $token;
@@ -247,6 +249,14 @@ class LoyaltyService
                 return [
                     'success' => false,
                     'message' => 'Kode struk tidak valid atau tidak ditemukan.',
+                ];
+            }
+
+            // Wajib transaksi selesai & sudah dibayar (tolak struk void/cancelled atau pending)
+            if ($transaction->status !== 'completed' || $transaction->payment_status !== 'paid') {
+                return [
+                    'success' => false,
+                    'message' => 'Struk ini tidak berlaku untuk klaim poin karena transaksi belum selesai atau telah dibatalkan.',
                 ];
             }
 
@@ -314,7 +324,59 @@ class LoyaltyService
     }
 
     /**
-     * Generate kode voucher unik yang mudah dibaca (misal: VCR-7K2M)
+     * Cabut poin & batalkan claim_token secara atomic & idempotent saat transaksi di-Void
+     */
+    public static function reversePointsForVoidTransaction(Transaction $transaction, ?int $actorId = null): void
+    {
+        DB::transaction(function () use ($transaction, $actorId) {
+            $lockedTx = Transaction::where('id', $transaction->id)->lockForUpdate()->first();
+            if (!$lockedTx) {
+                return;
+            }
+
+            // 1. Hapus claim_token agar QR struk batal tidak pernah bisa diklaim lagi
+            if (!empty($lockedTx->claim_token)) {
+                $lockedTx->claim_token = null;
+                $lockedTx->save();
+            }
+
+            // 2. Cabut poin yang pernah masuk dari transaksi ini (idempotent)
+            if (!$lockedTx->customer_id || (int) $lockedTx->points_earned <= 0) {
+                return;
+            }
+
+            $alreadyReversed = CustomerPointHistory::where('transaction_id', $lockedTx->id)
+                ->where('type', 'void_reversal')
+                ->exists();
+
+            if ($alreadyReversed) {
+                return;
+            }
+
+            $lockedCustomer = Customer::where('id', $lockedTx->customer_id)->lockForUpdate()->first();
+            if (!$lockedCustomer) {
+                return;
+            }
+
+            $pointsToRevoke = min((int) $lockedCustomer->points_balance, (int) $lockedTx->points_earned);
+            if ($pointsToRevoke > 0) {
+                $lockedCustomer->decrement('points_balance', $pointsToRevoke);
+                $lockedCustomer->refresh();
+            }
+
+            CustomerPointHistory::create([
+                'customer_id' => $lockedCustomer->id,
+                'transaction_id' => $lockedTx->id,
+                'type' => 'void_reversal',
+                'points' => -$pointsToRevoke,
+                'balance_after' => (int) $lockedCustomer->points_balance,
+                'description' => "Pembatalan (Void) nota #{$lockedTx->invoice_number}" . ($actorId ? " oleh staff #{$actorId}" : ''),
+            ]);
+        });
+    }
+
+    /**
+     * Generate kode voucher unik 6 karakter acak kriptografis (misal: VCR-7K2M9P)
      */
     public static function generateVoucherCode(): string
     {
@@ -323,7 +385,7 @@ class LoyaltyService
 
         do {
             $suffix = '';
-            for ($i = 0; $i < 4; $i++) {
+            for ($i = 0; $i < 6; $i++) {
                 $suffix .= $alphabet[random_int(0, $maxIdx)];
             }
             $code = 'VCR-' . $suffix;
@@ -333,7 +395,7 @@ class LoyaltyService
     }
 
     /**
-     * Putar Spin Wheel (100% dapat hadiah, atomic row lock untuk cegah double spin)
+     * Putar Spin Wheel (100% dapat hadiah, atomic row lock + cooldown lock + validasi stok hadiah)
      */
     public static function spinWheel(Customer $customer, ?Setting $setting = null): array
     {
@@ -349,105 +411,148 @@ class LoyaltyService
         $spinCost = self::getSpinCostPoints($setting);
         $expiryDays = self::getVoucherExpiryDays($setting);
 
-        return DB::transaction(function () use ($customer, $spinCost, $expiryDays) {
-            $lockedCustomer = Customer::where('id', $customer->id)->lockForUpdate()->first();
-            if (!$lockedCustomer) {
-                return [
-                    'success' => false,
-                    'message' => 'Data member tidak ditemukan.',
-                ];
-            }
-
-            if ($lockedCustomer->points_balance < $spinCost) {
-                return [
-                    'success' => false,
-                    'message' => "Poin belum cukup. Butuh {$spinCost} poin untuk 1x putar (saldo kamu: {$lockedCustomer->points_balance} poin).",
-                ];
-            }
-
-            $prizes = SpinPrize::with('product')
-                ->where('is_active', true)
-                ->where('weight', '>', 0)
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get();
-
-            if ($prizes->isEmpty()) {
-                return [
-                    'success' => false,
-                    'message' => 'Daftar hadiah Spin Wheel belum tersedia. Silakan hubungi kasir.',
-                ];
-            }
-
-            $totalWeight = (int) $prizes->sum('weight');
-            $roll = random_int(1, max(1, $totalWeight));
-            $cumulative = 0;
-            $wonPrize = $prizes->first();
-            $wonIndex = 0;
-
-            foreach ($prizes as $idx => $prize) {
-                $cumulative += (int) $prize->weight;
-                if ($roll <= $cumulative) {
-                    $wonPrize = $prize;
-                    $wonIndex = $idx;
-                    break;
-                }
-            }
-
-            // Potong poin member secara atomic
-            $lockedCustomer->decrement('points_balance', $spinCost);
-            $lockedCustomer->refresh();
-            $customer->points_balance = $lockedCustomer->points_balance;
-
-            $code = self::generateVoucherCode();
-            $expiresAt = now()->addDays($expiryDays)->endOfDay();
-
-            $voucher = MemberVoucher::create([
-                'customer_id' => $lockedCustomer->id,
-                'spin_prize_id' => $wonPrize->id,
-                'code' => $code,
-                'title' => $wonPrize->name,
-                'type' => $wonPrize->type,
-                'product_id' => $wonPrize->product_id,
-                'value' => $wonPrize->value,
-                'status' => 'active',
-                'expires_at' => $expiresAt,
-            ]);
-
-            CustomerPointHistory::create([
-                'customer_id' => $lockedCustomer->id,
-                'transaction_id' => null,
-                'type' => 'redeem',
-                'points' => -$spinCost,
-                'balance_after' => $lockedCustomer->points_balance,
-                'description' => "Spin Wheel: {$wonPrize->name} ({$code})",
-            ]);
-
+        // Cooldown lock singkat per member untuk cegah double-submit / retry race
+        $lock = Cache::lock('spin_wheel_customer_' . $customer->id, 4);
+        if (!$lock->get()) {
             return [
-                'success' => true,
-                'message' => "Selamat! Kamu mendapatkan {$wonPrize->name}!",
-                'prize' => $wonPrize,
-                'prize_index' => $wonIndex,
-                'total_slices' => $prizes->count(),
-                'voucher' => $voucher->load('product'),
-                'balance_after' => $lockedCustomer->points_balance,
+                'success' => false,
+                'message' => 'Spin sedang diproses. Tunggu beberapa detik sebelum memutar lagi.',
             ];
-        });
+        }
+
+        try {
+            return DB::transaction(function () use ($customer, $spinCost, $expiryDays) {
+                $lockedCustomer = Customer::where('id', $customer->id)->lockForUpdate()->first();
+                if (!$lockedCustomer) {
+                    return [
+                        'success' => false,
+                        'message' => 'Data member tidak ditemukan.',
+                    ];
+                }
+
+                if ($lockedCustomer->points_balance < $spinCost) {
+                    return [
+                        'success' => false,
+                        'message' => "Poin belum cukup. Butuh {$spinCost} poin untuk 1x putar (saldo kamu: {$lockedCustomer->points_balance} poin).",
+                    ];
+                }
+
+                // Ambil hadiah aktif yang masih memiliki stok (stock NULL = unlimited) & kunci barisnya
+                $prizes = SpinPrize::with('product')
+                    ->where('is_active', true)
+                    ->where('weight', '>', 0)
+                    ->where(function ($q) {
+                        $q->whereNull('stock')->orWhere('stock', '>', 0);
+                    })
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($prizes->isEmpty()) {
+                    return [
+                        'success' => false,
+                        'message' => 'Semua kuota hadiah Spin Wheel sedang habis. Silakan hubungi kasir.',
+                    ];
+                }
+
+                $totalWeight = (int) $prizes->sum('weight');
+                $roll = random_int(1, max(1, $totalWeight));
+                $cumulative = 0;
+                $wonPrize = $prizes->first();
+                $wonIndex = 0;
+
+                foreach ($prizes as $idx => $prize) {
+                    $cumulative += (int) $prize->weight;
+                    if ($roll <= $cumulative) {
+                        $wonPrize = $prize;
+                        $wonIndex = $idx;
+                        break;
+                    }
+                }
+
+                // Kurangi stok hadiah secara atomic jika hadiah memiliki kuota terbatas
+                if ($wonPrize->stock !== null) {
+                    $updatedRows = SpinPrize::where('id', $wonPrize->id)
+                        ->where('stock', '>', 0)
+                        ->decrement('stock');
+
+                    if ($updatedRows === 0) {
+                        throw new \RuntimeException('Kuota hadiah baru saja habis. Silakan putar ulang.');
+                    }
+                }
+
+                // Potong poin member secara atomic dengan conditional guard
+                $deducted = Customer::where('id', $lockedCustomer->id)
+                    ->where('points_balance', '>=', $spinCost)
+                    ->decrement('points_balance', $spinCost);
+
+                if ($deducted === 0) {
+                    throw new \RuntimeException('Saldo poin tidak mencukupi.');
+                }
+
+                $lockedCustomer->refresh();
+                $customer->points_balance = $lockedCustomer->points_balance;
+
+                $code = self::generateVoucherCode();
+                $expiresAt = now()->addDays($expiryDays)->endOfDay();
+
+                $voucher = MemberVoucher::create([
+                    'customer_id' => $lockedCustomer->id,
+                    'spin_prize_id' => $wonPrize->id,
+                    'code' => $code,
+                    'title' => $wonPrize->name,
+                    'type' => $wonPrize->type,
+                    'product_id' => $wonPrize->product_id,
+                    'value' => $wonPrize->value,
+                    'status' => 'active',
+                    'expires_at' => $expiresAt,
+                ]);
+
+                CustomerPointHistory::create([
+                    'customer_id' => $lockedCustomer->id,
+                    'transaction_id' => null,
+                    'type' => 'redeem',
+                    'points' => -$spinCost,
+                    'balance_after' => $lockedCustomer->points_balance,
+                    'description' => "Spin Wheel: {$wonPrize->name} ({$code})",
+                ]);
+
+                return [
+                    'success' => true,
+                    'message' => "Selamat! Kamu mendapatkan {$wonPrize->name}!",
+                    'prize' => $wonPrize,
+                    'prize_index' => $wonIndex,
+                    'total_slices' => $prizes->count(),
+                    'voucher' => $voucher->load('product'),
+                    'balance_after' => $lockedCustomer->points_balance,
+                ];
+            });
+        } catch (\RuntimeException $e) {
+            return [
+                'success' => false,
+                'message' => $e->getMessage(),
+            ];
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
      * Validasi & hitung nominal potongan dari kode voucher digital di Kasir POS
      */
-    public static function validateVoucherCode(string $code, array $cart = [], float $subtotal = 0): array
+    public static function validateVoucherCode(string $code, array $cart = [], float $subtotal = 0, ?int $expectedCustomerId = null, bool $forUpdate = false): array
     {
         $normalized = strtoupper(trim($code));
         if ($normalized === '') {
             return ['valid' => false, 'message' => 'Masukkan kode voucher terlebih dahulu.'];
         }
 
-        $voucher = MemberVoucher::with(['customer', 'product'])
-            ->where('code', $normalized)
-            ->first();
+        $query = MemberVoucher::with(['customer', 'product'])->where('code', $normalized);
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+        $voucher = $query->first();
 
         if (!$voucher) {
             return ['valid' => false, 'message' => "Kode voucher '{$normalized}' tidak ditemukan."];
@@ -463,6 +568,14 @@ class LoyaltyService
                 $voucher->update(['status' => 'expired']);
             }
             return ['valid' => false, 'message' => "Voucher '{$normalized}' sudah kedaluwarsa."];
+        }
+
+        if ($expectedCustomerId !== null && (int) $voucher->customer_id !== $expectedCustomerId) {
+            $ownerName = $voucher->customer?->name ?? 'member lain';
+            return [
+                'valid' => false,
+                'message' => "Voucher '{$normalized}' adalah milik {$ownerName}. Cocokkan atau ganti member di POS terlebih dahulu.",
+            ];
         }
 
         $discountAmount = 0.0;

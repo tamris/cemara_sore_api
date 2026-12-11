@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Setting;
 use App\Models\SpinPrize;
 use App\Services\LoyaltyService;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -37,6 +38,15 @@ class MemberCard extends Component
     public function checkPoints()
     {
         $this->spinError = '';
+
+        $rateKey = 'member-lookup:' . request()->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 12)) {
+            $seconds = RateLimiter::availableIn($rateKey);
+            $this->addError('phone', "Terlalu banyak percobaan. Silakan tunggu {$seconds} detik.");
+            return;
+        }
+        RateLimiter::hit($rateKey, 60);
+
         $this->validate([
             'phone' => 'required|min:8|max:20',
         ], [
@@ -98,6 +108,17 @@ class MemberCard extends Component
             return ['success' => false, 'message' => 'Silakan masuk dengan nomor WhatsApp terlebih dahulu.'];
         }
 
+        $ipKey = 'member-spin-ip:' . request()->ip();
+        $custKey = 'member-spin-cust:' . $this->customer->id;
+        if (RateLimiter::tooManyAttempts($ipKey, 6) || RateLimiter::tooManyAttempts($custKey, 6)) {
+            $seconds = max(RateLimiter::availableIn($ipKey), RateLimiter::availableIn($custKey));
+            $msg = "Terlalu cepat memutar Spin Wheel. Tunggu {$seconds} detik lagi.";
+            $this->spinError = $msg;
+            return ['success' => false, 'message' => $msg];
+        }
+        RateLimiter::hit($ipKey, 60);
+        RateLimiter::hit($custKey, 60);
+
         $result = LoyaltyService::spinWheel($this->customer, $this->setting);
 
         if (!$result['success']) {
@@ -125,6 +146,9 @@ class MemberCard extends Component
         $prizes = SpinPrize::with('product:id,name,price')
             ->where('is_active', true)
             ->where('weight', '>', 0)
+            ->where(function ($q) {
+                $q->whereNull('stock')->orWhere('stock', '>', 0);
+            })
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
