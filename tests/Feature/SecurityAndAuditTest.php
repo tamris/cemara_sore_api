@@ -76,7 +76,7 @@ class SecurityAndAuditTest extends TestCase
     {
         $this->getJson('/api/telegram/webhook-info')->assertStatus(404);
         $this->getJson('/api/telegram/owner/webhook-info')->assertStatus(404);
-        $this->getJson('/api/admin/telegram/webhook-info')->assertStatus(401);
+        $this->getJson('/api/admin/telegram/webhook-info')->assertStatus(404);
     }
 
     public function test_midtrans_webhook_rejects_empty_server_key_and_is_idempotent(): void

@@ -1,214 +1,122 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\PosApiController;
-use App\Http\Controllers\Api\AdminApiController;
-use App\Http\Controllers\Api\MenuSalesApiController;
-use App\Http\Controllers\Api\CashFlowApiController;
-use App\Http\Controllers\Api\TelegramWebhookController;
-use App\Http\Controllers\Api\TelegramOwnerWebhookController;
-use App\Http\Controllers\Api\ProductApiController;
-use App\Http\Controllers\Api\HppApiController;
-use App\Http\Controllers\Api\IngredientApiController;
-use App\Http\Controllers\Api\CustomerApiController;
+use App\Http\Controllers\MidtransCallbackController;
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Pos\AvailabilityController;
+use App\Http\Controllers\Api\Pos\BootstrapController;
+use App\Http\Controllers\Api\Pos\CashFlowController;
+use App\Http\Controllers\Api\Pos\CheckoutController;
+use App\Http\Controllers\Api\Pos\CustomerController;
+use App\Http\Controllers\Api\Pos\LoyaltyController;
+use App\Http\Controllers\Api\Pos\OnlineOrderController;
+use App\Http\Controllers\Api\Pos\OpenBillController;
+use App\Http\Controllers\Api\Pos\ShiftController;
+use App\Http\Controllers\Api\Pos\TransactionController;
+use App\Http\Controllers\Api\Webhook\TelegramWebhookController;
+use App\Http\Controllers\Api\Webhook\TelegramOwnerWebhookController;
 
-// Public Midtrans Webhook Notification (stateless API route)
-Route::post('/midtrans/notification', [\App\Http\Controllers\MidtransCallbackController::class, 'handle'])->name('midtrans.notification');
+/*
+|--------------------------------------------------------------------------
+| External Server Webhooks (Stateless — Called by Midtrans & Telegram)
+|--------------------------------------------------------------------------
+*/
+Route::post('/midtrans/notification', [MidtransCallbackController::class, 'handle'])
+    ->name('midtrans.notification');
 
-// Public Telegram Bot Webhook (Realtime Bot)
 Route::post('/telegram/webhook', [TelegramWebhookController::class, 'handleWebhook']);
-
-// Public Telegram Owner Bot Webhook (Executive & Reporting Bot)
 Route::post('/telegram/owner/webhook', [TelegramOwnerWebhookController::class, 'handleWebhook']);
 
-// Public Auth routes
+/*
+|--------------------------------------------------------------------------
+| Public Cashier Authentication
+|--------------------------------------------------------------------------
+*/
 Route::prefix('auth')->group(function () {
-    Route::get('/cashiers', [AuthController::class, 'getCashiers']);
+    Route::get('/cashiers', [AuthController::class, 'getCashiers'])->middleware('throttle:30,1');
     Route::post('/pin-login', [AuthController::class, 'pinLogin'])->middleware('throttle:10,1');
 });
 
-// Protected Admin / Owner routes
-Route::middleware(['auth:sanctum', 'active', 'admin'])->prefix('admin')->group(function () {
-    // Telegram Webhook Info (Admin only)
-    Route::get('/telegram/webhook-info', [TelegramWebhookController::class, 'getWebhookInfo']);
-    Route::get('/telegram/owner/webhook-info', [TelegramOwnerWebhookController::class, 'getWebhookInfo']);
-    // 1. Live Financial & Operational Dashboard
-    Route::get('/dashboard', [AdminApiController::class, 'dashboard']);
-
-    // 2. Shifts & Z-Report Audit
-    Route::get('/shifts/history', [AdminApiController::class, 'shiftHistory']);
-    Route::get('/shifts/{id}', [AdminApiController::class, 'shiftDetail']);
-
-    // 3. Transactions & Void Authority
-    Route::get('/transactions', [AdminApiController::class, 'transactions']);
-    Route::get('/transactions/{id}', [AdminApiController::class, 'transactionDetail']);
-    Route::post('/transactions/{id}/void', [AdminApiController::class, 'voidTransaction']);
-
-    // 4. Open Bills Monitoring
-    Route::get('/open-bills', [AdminApiController::class, 'openBills']);
-
-    // 5. Menu Sales Analytics & Reports
-    Route::prefix('menu-sales')->group(function () {
-        Route::get('/', [MenuSalesApiController::class, 'index']);
-        Route::get('/top', [MenuSalesApiController::class, 'topSelling']);
-        Route::get('/categories', [MenuSalesApiController::class, 'categorySales']);
-        Route::get('/{id}', [MenuSalesApiController::class, 'detail']);
-    });
-
-    // 6. Telegram Bot Notification Settings
-            Route::prefix('settings/general')->group(function () {
-            Route::get('/', [AdminApiController::class, 'getGeneralSettings']);
-            Route::post('/', [AdminApiController::class, 'updateGeneralSettings']);
-        });
-
-        Route::prefix('settings/loyalty')->group(function () {
-            Route::get('/', [AdminApiController::class, 'getLoyaltySettings']);
-            Route::post('/', [AdminApiController::class, 'updateLoyaltySettings']);
-        });
-
-        Route::prefix('settings/telegram')->group(function () {
-        Route::get('/', [AdminApiController::class, 'getTelegramSettings']);
-        Route::post('/', [AdminApiController::class, 'updateTelegramSettings']);
-        Route::post('/test', [AdminApiController::class, 'testTelegramNotification']);
-    });
-
-    // 7. Cash Flow & Expense Management (Level 1 & 2)
-    Route::prefix('cash-flow')->group(function () {
-        Route::get('/', [CashFlowApiController::class, 'index']);
-        Route::get('/summary', [CashFlowApiController::class, 'summary']);
-        Route::post('/', [CashFlowApiController::class, 'storeGeneralExpense']);
-        Route::get('/{id}', [CashFlowApiController::class, 'show']);
-        Route::delete('/{id}', [CashFlowApiController::class, 'destroy']);
-    });
-
-    // 8. Expense Categories Master (Admin CRUD)
-    Route::prefix('expense-categories')->group(function () {
-        Route::get('/', [CashFlowApiController::class, 'getCategoriesAdmin']);
-        Route::post('/', [CashFlowApiController::class, 'storeCategory']);
-        Route::put('/{id}', [CashFlowApiController::class, 'updateCategory']);
-        Route::delete('/{id}', [CashFlowApiController::class, 'deleteCategory']);
-    });
-
-    // 9. Categories Master for Apps
-    Route::get('/categories', [HppApiController::class, 'categories']);
-
-    // 10. HPP Management & Strategy (Calculator, AI Recipe, Summary)
-    Route::prefix('hpp')->group(function () {
-        Route::post('/calculate', [HppApiController::class, 'calculate']);
-        Route::post('/ai-recipe', [HppApiController::class, 'aiRecipe']);
-        Route::get('/summary', [HppApiController::class, 'summary']);
-    });
-
-    // 11. Product & Recipe Master CRUD
-    Route::prefix('products')->group(function () {
-        Route::get('/', [ProductApiController::class, 'index']);
-        Route::get('/{id}', [ProductApiController::class, 'show']);
-        Route::post('/', [ProductApiController::class, 'store']);
-        Route::match(['put', 'post'], '/{id}', [ProductApiController::class, 'update']);
-        Route::post('/{id}/restore', [ProductApiController::class, 'restore']);
-        Route::delete('/{id}', [ProductApiController::class, 'destroy']);
-    });
-
-    // 12. Ingredient Inventory & Stock Opname
-    Route::prefix('ingredients')->group(function () {
-        Route::get('/', [IngredientApiController::class, 'index']);
-        Route::post('/', [IngredientApiController::class, 'store']);
-        Route::get('/mutations', [IngredientApiController::class, 'mutations']);
-        Route::post('/opname', [IngredientApiController::class, 'opname']);
-        Route::get('/{id}', [IngredientApiController::class, 'show']);
-        Route::put('/{id}', [IngredientApiController::class, 'update']);
-        Route::delete('/{id}', [IngredientApiController::class, 'destroy']);
-        Route::post('/{id}/restock', [IngredientApiController::class, 'restock']);
-        Route::post('/{id}/attach-product', [IngredientApiController::class, 'attachToProduct']);
-        Route::delete('/{id}/detach-product/{productId}', [IngredientApiController::class, 'detachFromProduct']);
-        Route::delete('/{id}/detach-all-products', [IngredientApiController::class, 'detachFromAllProducts']);
-        Route::put('/{id}/toggle-active', [IngredientApiController::class, 'toggleActive']);
-        Route::post('/{id}/restore', [IngredientApiController::class, 'restore']);
-        Route::delete('/{id}/force-delete', [IngredientApiController::class, 'forceDelete']);
-    });
-});
-
-// Protected POS & Apps routes
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+/*
+|--------------------------------------------------------------------------
+| Protected Cashier POS Mobile API (Sanctum + Active User)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'active', 'throttle:120,1'])->group(function () {
     // Auth info & logout
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-    // Menu Sales Analytics (General Authenticated / Mobile Apps)
-    Route::prefix('menu-sales')->group(function () {
-        Route::get('/', [MenuSalesApiController::class, 'index']);
-        Route::get('/top', [MenuSalesApiController::class, 'topSelling']);
-        Route::get('/categories', [MenuSalesApiController::class, 'categorySales']);
-        Route::get('/{id}', [MenuSalesApiController::class, 'detail']);
-    });
-
     // POS Data & Operations
     Route::prefix('pos')->group(function () {
-        Route::get('/bootstrap', [PosApiController::class, 'bootstrap']);
-        Route::get('/addons', [PosApiController::class, 'getAddons']);
+        // Bootstrap & Master Data
+        Route::get('/bootstrap', [BootstrapController::class, 'bootstrap']);
+        Route::get('/addons', [BootstrapController::class, 'getAddons']);
 
-        // Customers & Loyalty Membership for POS App
+        // Customers & Loyalty Membership
         Route::prefix('customers')->group(function () {
-            Route::get('/', [CustomerApiController::class, 'index']);
-            Route::get('/search', [CustomerApiController::class, 'search']);
-            Route::post('/', [CustomerApiController::class, 'store']);
-            Route::get('/{id}', [CustomerApiController::class, 'show']);
+            Route::get('/', [CustomerController::class, 'index']);
+            Route::get('/search', [CustomerController::class, 'search']);
+            Route::post('/', [CustomerController::class, 'store']);
+            Route::get('/{id}', [CustomerController::class, 'show']);
         });
 
-        // Menu Sales for POS
-        Route::prefix('menu-sales')->group(function () {
-            Route::get('/', [MenuSalesApiController::class, 'index']);
-            Route::get('/top', [MenuSalesApiController::class, 'topSelling']);
-            Route::get('/categories', [MenuSalesApiController::class, 'categorySales']);
-            Route::get('/{id}', [MenuSalesApiController::class, 'detail']);
+        // Digital Voucher Validation (Spin Wheel Rewards)
+        Route::prefix('vouchers')->middleware('throttle:30,1')->group(function () {
+            Route::post('/validate', [LoyaltyController::class, 'validateVoucher']);
         });
-        
+
+        // Cashier-Authorized 5-Minute Spin Wheel Session Codes
+        Route::prefix('spin-sessions')->middleware('throttle:30,1')->group(function () {
+            Route::get('/active/{customerId}', [LoyaltyController::class, 'activeSpinSession']);
+            Route::post('/generate', [LoyaltyController::class, 'generateSpinSession']);
+            Route::post('/revoke', [LoyaltyController::class, 'revokeSpinSession']);
+        });
+
         // Shift Management
-        Route::get('/shift/current', [PosApiController::class, 'currentShift']);
-        Route::post('/shift/start', [PosApiController::class, 'startShift']);
-        Route::post('/shift/end', [PosApiController::class, 'endShift']);
+        Route::get('/shift/current', [ShiftController::class, 'currentShift']);
+        Route::post('/shift/start', [ShiftController::class, 'startShift']);
+        Route::post('/shift/end', [ShiftController::class, 'endShift']);
 
-        // Cash Flow / Cash Management (Level 1 Shift Petty Cash & Pay In)
+        // Shift Petty Cash & Cash Movement
         Route::prefix('cash-flow')->group(function () {
-            Route::get('/categories', [CashFlowApiController::class, 'getCategories']);
-            Route::get('/current', [CashFlowApiController::class, 'getCurrentShiftMovements']);
-            Route::post('/', [CashFlowApiController::class, 'storeShiftMovement']);
-            Route::get('/{id}/receipt', [CashFlowApiController::class, 'getReceiptPayload']);
+            Route::get('/categories', [CashFlowController::class, 'getCategories']);
+            Route::get('/current', [CashFlowController::class, 'getCurrentShiftMovements']);
+            Route::post('/', [CashFlowController::class, 'storeShiftMovement']);
+            Route::get('/{id}/receipt', [CashFlowController::class, 'getReceiptPayload']);
         });
 
-        // Orders & Transactions
-        Route::post('/checkout', [PosApiController::class, 'checkout']);
-        Route::get('/transactions/today', [PosApiController::class, 'todayTransactions']);
-        Route::get('/transactions/{id}/receipt', [PosApiController::class, 'getReceiptData']);
-        Route::match(['put', 'post'], '/transactions/{id}/payment-method', [PosApiController::class, 'updatePaymentMethod']);
+        // Checkout & Offline Sync
+        Route::post('/checkout', [CheckoutController::class, 'checkout']);
+        Route::post('/sync-offline', [CheckoutController::class, 'syncOffline']);
+
+        // Transactions & Printing (Struk + Tiket Barista/Dapur)
+        Route::get('/transactions/today', [TransactionController::class, 'todayTransactions']);
+        Route::get('/transactions/{id}/receipt', [TransactionController::class, 'getReceiptData']);
+        Route::get('/transactions/{id}/kitchen-tickets', [TransactionController::class, 'kitchenTickets']);
+        Route::match(['put', 'post'], '/transactions/{id}/payment-method', [TransactionController::class, 'updatePaymentMethod']);
 
         // Open Bills / Hold Orders
-        Route::get('/open-bills', [PosApiController::class, 'getOpenBills']);
-        Route::post('/open-bills', [PosApiController::class, 'saveOpenBill']);
-        Route::get('/open-bills/{id}', [PosApiController::class, 'getOpenBillDetail']);
-        Route::post('/open-bills/{id}/cancel', [PosApiController::class, 'cancelOpenBill']);
+        Route::get('/open-bills', [OpenBillController::class, 'getOpenBills']);
+        Route::post('/open-bills', [OpenBillController::class, 'saveOpenBill']);
+        Route::get('/open-bills/{id}', [OpenBillController::class, 'getOpenBillDetail']);
+        Route::post('/open-bills/{id}/cancel', [OpenBillController::class, 'cancelOpenBill']);
 
         // Menu & Category Availability (Item 86 / Menu Habis)
-        Route::get('/availability', [PosApiController::class, 'getAvailability']);
-        Route::post('/products/{id}/toggle-availability', [PosApiController::class, 'toggleProductAvailability']);
-        Route::post('/categories/{id}/toggle-availability', [PosApiController::class, 'toggleCategoryAvailability']);
+        Route::get('/availability', [AvailabilityController::class, 'getAvailability']);
+        Route::post('/products/{id}/toggle-availability', [AvailabilityController::class, 'toggleProductAvailability']);
+        Route::post('/categories/{id}/toggle-availability', [AvailabilityController::class, 'toggleCategoryAvailability']);
 
         // Online Orders Management (Pesanan Masuk Self-Order)
         Route::prefix('online-orders')->group(function () {
-            Route::get('/', [PosApiController::class, 'getOnlineOrders']);
-            Route::get('/check-new', [PosApiController::class, 'checkNewOnlineOrders']);
-            Route::get('/stats', [PosApiController::class, 'getOnlineOrdersStats']);
-            Route::post('/toggle-active', [PosApiController::class, 'toggleOnlineOrderActive']);
-            Route::get('/{id}', [PosApiController::class, 'getOnlineOrderDetail']);
-            Route::post('/{id}/status', [PosApiController::class, 'updateOnlineOrderStatus']);
-            Route::get('/{id}/receipt', [PosApiController::class, 'getOnlineOrderReceipt']);
-            Route::get('/{id}/kitchen', [PosApiController::class, 'getOnlineOrderKitchenSlip']);
+            Route::get('/', [OnlineOrderController::class, 'getOnlineOrders']);
+            Route::get('/check-new', [OnlineOrderController::class, 'checkNewOnlineOrders']);
+            Route::get('/stats', [OnlineOrderController::class, 'getOnlineOrdersStats']);
+            Route::post('/toggle-active', [OnlineOrderController::class, 'toggleOnlineOrderActive']);
+            Route::get('/{id}', [OnlineOrderController::class, 'getOnlineOrderDetail']);
+            Route::post('/{id}/status', [OnlineOrderController::class, 'updateOnlineOrderStatus']);
+            Route::get('/{id}/receipt', [OnlineOrderController::class, 'getOnlineOrderReceipt']);
+            Route::get('/{id}/kitchen', [OnlineOrderController::class, 'getOnlineOrderKitchenSlip']);
         });
-
-        // Offline Batch Sync
-        Route::post('/sync-offline', [PosApiController::class, 'syncOffline']);
     });
 });
-

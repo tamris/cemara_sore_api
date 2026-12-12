@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\Pos;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -10,7 +10,7 @@ use App\Services\LoyaltyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
-class CustomerApiController extends Controller
+class CustomerController extends Controller
 {
     /**
      * Dapatkan daftar member terbaru / aktif untuk tampilan awal modal POS (Hybrid).
