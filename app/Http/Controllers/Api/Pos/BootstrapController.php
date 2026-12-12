@@ -60,7 +60,9 @@ class BootstrapController extends Controller
                 ];
             });
 
-        // 3. Active Products
+        // 3. Active Products (terapkan TaxService::applyDisplayPrice jika mode Include)
+        $setting = Setting::first();
+        $taxConfig = \App\Services\TaxService::getConfig($setting);
         $hppService = app(HppCalculationService::class);
         $products = Product::query()
             ->whereHas('category', function ($q) {
@@ -71,7 +73,7 @@ class BootstrapController extends Controller
             ->orderByDesc('total_sold')
             ->orderBy('name', 'asc')
             ->get()
-            ->map(function ($p) use ($hppService) {
+            ->map(function ($p) use ($hppService, $taxConfig) {
                 $capacity = $hppService->calculateCupCapacity($p);
                 $imageUrl = null;
                 if ($p->image) {
@@ -95,7 +97,8 @@ class BootstrapController extends Controller
                     'category_name' => $p->category?->name ?? 'Uncategorized',
                     'name' => $p->name,
                     'sku' => $p->sku,
-                    'price' => (float) $p->price,
+                    'base_price' => (float) $p->price,
+                    'price' => \App\Services\TaxService::applyDisplayPrice((float) $p->price, $taxConfig),
                     'harga_beli' => (float) ($p->harga_beli ?? 0),
                     'description' => $p->description,
                     'image_url' => $imageUrl,
@@ -123,7 +126,6 @@ class BootstrapController extends Controller
             ->toArray();
 
         // 4. Cafe Settings
-        $setting = Setting::first();
         $shopLogoUrl = null;
         if ($setting && $setting->shop_logo) {
             $shopLogoUrl = Str::startsWith($setting->shop_logo, 'http')
@@ -145,6 +147,10 @@ class BootstrapController extends Controller
             'point_spend_per_point' => (int) ($setting->point_spend_per_point ?? 10000),
             'point_exchange_rate' => (int) ($setting->point_exchange_rate ?? 1000),
             'point_min_redeem' => (int) ($setting->point_min_redeem ?? 5),
+            'tax_enabled' => (bool) ($taxConfig['enabled'] ?? false),
+            'tax_name' => (string) (($taxConfig['name'] ?? '') ?: 'Pajak'),
+            'tax_rate' => (float) ($taxConfig['rate'] ?? 0),
+            'tax_mode' => (string) ($taxConfig['mode'] ?? 'exclude'),
             'printer_paper_width' => 58, // 58mm thermal standard
         ];
 

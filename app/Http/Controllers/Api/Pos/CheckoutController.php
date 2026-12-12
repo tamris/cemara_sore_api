@@ -31,6 +31,7 @@ class CheckoutController extends Controller
             'customer_phone' => 'nullable|string|max:30',
             'customer_id' => 'nullable|integer|exists:customers,id',
             'redeem_points' => 'nullable|integer|min:0',
+            'voucher_code' => 'nullable|string|max:32',
             'payment_method' => 'required|in:cash,qris,transfer,debit',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'tax_percent' => 'nullable|numeric|min:0|max:100',
@@ -177,7 +178,31 @@ class CheckoutController extends Controller
             }
             $pointsRedeemed = 0;
             $pointsDiscountAmount = 0;
-            $discountAmount = round(($subtotal * max(0, min(100, $discountPercent))) / 100);
+
+            // Validasi & kunci Voucher Digital Spin Wheel jika digunakan (atomic lockForUpdate)
+            $voucherCode = trim((string) $request->input('voucher_code', ''));
+            $appliedVoucher = null;
+            $voucherDiscountAmount = 0.0;
+            if ($voucherCode !== '') {
+                $voucherResult = \App\Services\LoyaltyService::validateVoucherCode(
+                    $voucherCode,
+                    $items,
+                    (float) $subtotal,
+                    $customerId ? (int) $customerId : null,
+                    true
+                );
+                if (!$voucherResult['valid']) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => $voucherResult['message'] ?? 'Voucher tidak valid atau sudah digunakan.',
+                    ], 422);
+                }
+                $appliedVoucher = $voucherResult['voucher'];
+                $voucherDiscountAmount = (float) ($voucherResult['discount_amount'] ?? 0);
+            }
+
+            $discountAmount = round(($subtotal * max(0, min(100, $discountPercent))) / 100) + $voucherDiscountAmount;
             if ($taxConfig['enabled']) {
                 $taxCalc = \App\Services\TaxService::calculate((float) $subtotal, $discountAmount, $pointsDiscountAmount, $taxConfig);
                 $taxAmount = $taxCalc['tax_amount'];
@@ -312,6 +337,15 @@ class CheckoutController extends Controller
                     $pointsEarned,
                     $transaction,
                     "Poin transaksi kasir #{$transaction->invoice_number}"
+                );
+            }
+
+            // 3. Tandai voucher digital sebagai USED secara atomik agar tidak bisa dipakai ulang
+            if ($appliedVoucher) {
+                \App\Services\LoyaltyService::markVoucherUsed(
+                    $appliedVoucher,
+                    $transaction,
+                    $user->id
                 );
             }
             DB::commit();

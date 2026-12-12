@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Pos\Concerns;
 use App\Models\CashierShift;
 use App\Models\Setting;
 use App\Models\Transaction;
+use App\Services\ReceiptPrintService;
 
 trait FormatsPosPayloads
 {
@@ -66,7 +67,9 @@ trait FormatsPosPayloads
                 'address' => $setting->address ?? '',
                 'phone' => $setting->phone ?? '',
             ],
+            'transaction_id' => $transaction->id,
             'invoice_number' => $transaction->invoice_number,
+            'order_number' => $transaction->order_number,
             'date' => $transaction->created_at->format('d/m/Y H:i'),
             'cashier_name' => $transaction->user?->name ?? 'Kasir',
             'order_type' => strtoupper(str_replace('_', ' ', $transaction->order_type)),
@@ -77,7 +80,11 @@ trait FormatsPosPayloads
             'summary' => [
                 'subtotal' => (float) $transaction->subtotal,
                 'discount' => (float) $transaction->discount,
-                'tax' => (float) $transaction->tax,
+                'tax' => (\App\Services\TaxService::getConfig($setting)['show_on_receipt'] ?? false)
+                    ? (float) $transaction->tax
+                    : 0.0,
+                'tax_label' => (\App\Services\TaxService::getConfig($setting)['name'] ?? 'Pajak'),
+                'show_tax_on_receipt' => (bool) (\App\Services\TaxService::getConfig($setting)['show_on_receipt'] ?? false),
                 'points_discount' => (float) ($transaction->points_discount_amount ?? 0),
                 'total' => (float) $transaction->total,
                 'payment_method' => strtoupper($transaction->payment_method),

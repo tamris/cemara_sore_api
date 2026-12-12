@@ -136,10 +136,11 @@ class CustomerController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'phone' => 'required|string|min:8|max:20',
-            'name' => 'nullable|string|max:100',
+            'name' => 'required|string|max:100',
         ], [
             'phone.required' => 'Nomor WhatsApp wajib diisi.',
             'phone.min' => 'Nomor WhatsApp minimal 8 digit.',
+            'name.required' => 'Nama pelanggan wajib diisi.',
         ]);
 
         if ($validator->fails()) {
