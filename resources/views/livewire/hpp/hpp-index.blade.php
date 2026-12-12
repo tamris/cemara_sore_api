@@ -352,24 +352,49 @@
                                 <div wire:key="ingredient-row-{{ $index }}"
                                      class="p-3.5 sm:px-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center relative transition-colors {{ $unitWarning ? 'bg-amber-50/60 dark:bg-amber-950/20' : '' }}"
                                      x-data="{
-                                         rawVal: @entangle('bahan_baku.' . $index . '.harga_beli').live,
+                                         rowIdx: {{ $index }},
+                                         isFocused: false,
+                                         syncTimer: null,
+                                         lastSynced: null,
                                          displayVal: '',
-                                         formatRupiah(val) {
-                                             let clean = String(val).replace(/\D/g, '');
-                                             this.displayVal = clean ? new Intl.NumberFormat('id-ID').format(clean) : '';
-                                             this.rawVal = clean ? parseInt(clean, 10) : 0;
+                                         formatNum(val) {
+                                             let clean = String(val ?? '').replace(/\D/g, '');
+                                             return clean ? new Intl.NumberFormat('id-ID').format(parseInt(clean, 10)) : '';
+                                         },
+                                         parseNum(val) {
+                                             let clean = String(val ?? '').replace(/\D/g, '');
+                                             return clean ? parseInt(clean, 10) : '';
+                                         },
+                                         onInput(val) {
+                                             this.displayVal = this.formatNum(val);
+                                             const num = this.parseNum(val);
+                                             clearTimeout(this.syncTimer);
+                                             this.syncTimer = setTimeout(() => {
+                                                 if (num !== this.lastSynced) {
+                                                     this.lastSynced = num;
+                                                     $wire.set('bahan_baku.' + this.rowIdx + '.harga_beli', num);
+                                                 }
+                                             }, 400);
+                                         },
+                                         flush() {
+                                             clearTimeout(this.syncTimer);
+                                             const num = this.parseNum(this.displayVal);
+                                             if (num !== this.lastSynced) {
+                                                 this.lastSynced = num;
+                                                 $wire.set('bahan_baku.' + this.rowIdx + '.harga_beli', num);
+                                             }
                                          },
                                          init() {
-                                             if (this.rawVal && this.rawVal > 0) {
-                                                 this.displayVal = new Intl.NumberFormat('id-ID').format(this.rawVal);
-                                             }
-                                             this.$watch('rawVal', (newVal) => {
-                                                 if (newVal !== undefined && newVal !== null) {
-                                                     let clean = String(newVal).replace(/\D/g, '');
-                                                     let formatted = clean ? new Intl.NumberFormat('id-ID').format(clean) : '';
-                                                     if (this.displayVal !== formatted) {
-                                                         this.displayVal = formatted;
-                                                     }
+                                             const initVal = $wire.get('bahan_baku.' + this.rowIdx + '.harga_beli');
+                                             this.lastSynced = (initVal !== '' && initVal !== null && initVal !== undefined && Number(initVal) > 0) ? Math.round(Number(initVal)) : '';
+                                             this.displayVal = this.lastSynced !== '' ? this.formatNum(this.lastSynced) : '';
+
+                                             this.$watch(() => $wire.bahan_baku?.[this.rowIdx]?.harga_beli, (serverVal) => {
+                                                 if (this.isFocused) return;
+                                                 const normalized = (serverVal !== '' && serverVal !== null && serverVal !== undefined && Number(serverVal) > 0) ? Math.round(Number(serverVal)) : '';
+                                                 if (normalized !== this.lastSynced) {
+                                                     this.lastSynced = normalized;
+                                                     this.displayVal = normalized !== '' ? this.formatNum(normalized) : '';
                                                  }
                                              });
                                          }
@@ -476,9 +501,12 @@
                                             <div class="relative flex-1 min-w-0">
                                                 <span class="absolute inset-y-0 left-0 flex items-center pl-2.5 text-[11px] font-medium text-stone-400 pointer-events-none">Rp</span>
                                                 <input type="text"
+                                                    inputmode="numeric"
                                                     x-model="displayVal"
-                                                    @input="formatRupiah($event.target.value)"
-                                                    @change="$wire.calculateSubtotal({{ $index }})"
+                                                    @focus="isFocused = true"
+                                                    @input="onInput($event.target.value)"
+                                                    @blur="isFocused = false; flush()"
+                                                    @keydown.enter.prevent="flush(); $event.target.blur()"
                                                     placeholder="0"
                                                     class="w-full h-[38px] pl-8 pr-2 text-xs sm:text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
                                             </div>
@@ -712,37 +740,95 @@
                                 </div>
                             </div>
                         @else
-                            {{-- Manual Input per Porsi --}}
+                            {{-- Manual Input per Porsi (Ringkas 1 baris: Toggle Rp / % + Input + Hasil) --}}
                             <div wire:key="manual-op-box-{{ $selected_product_id }}"
-                                 class="p-4 bg-stone-50/70 dark:bg-white/[0.02] rounded-xl border border-stone-200/80 dark:border-white/10"
-                                 x-data="{
-                                     rawOp: @entangle('alokasi_biaya_tetap').live,
-                                     displayOp: '',
-                                     formatOp(val) {
-                                         let clean = String(val).replace(/\D/g, '');
-                                         this.displayOp = clean ? new Intl.NumberFormat('id-ID').format(clean) : '';
-                                         this.rawOp = clean ? parseInt(clean, 10) : 0;
-                                     },
-                                     init() {
-                                         if (this.rawOp && this.rawOp > 0) {
-                                             this.displayOp = new Intl.NumberFormat('id-ID').format(this.rawOp);
-                                         }
-                                         this.$watch('rawOp', (newVal) => {
-                                             if (newVal !== undefined && newVal !== null) {
-                                                 let clean = String(newVal).replace(/\D/g, '');
-                                                 let formatted = clean ? new Intl.NumberFormat('id-ID').format(clean) : '';
-                                                 if (this.displayOp !== formatted) {
-                                                     this.displayOp = formatted;
-                                                 }
-                                             }
-                                         });
-                                     }
-                                 }">
-                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Alokasi Biaya Operasional (Rp / Porsi)</label>
-                                <div class="relative max-w-xs">
-                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-medium text-stone-400 pointer-events-none">Rp</span>
-                                    <input type="text" x-model="displayOp" @input="formatOp($event.target.value)" placeholder="0"
-                                        class="w-full pl-9 pr-3 py-2 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                 class="p-3.5 sm:px-4 bg-stone-50/70 dark:bg-white/[0.02] rounded-xl border border-stone-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-3">
+
+                                {{-- Toggle Rp | % --}}
+                                <div class="inline-flex items-center p-0.5 rounded-lg bg-stone-200/70 dark:bg-white/[0.06] text-xs self-start sm:self-auto shrink-0">
+                                    <button type="button" wire:click="setManualAlokasiType('nominal')"
+                                        class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer {{ $manual_alokasi_type === 'nominal'
+                                            ? 'bg-white dark:bg-[#1B2220] text-[#102F15] dark:text-[#D8CBB7] shadow-sm'
+                                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200' }}">
+                                        Rp
+                                    </button>
+                                    <button type="button" wire:click="setManualAlokasiType('percent')"
+                                        class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer {{ $manual_alokasi_type === 'percent'
+                                            ? 'bg-white dark:bg-[#1B2220] text-[#102F15] dark:text-[#D8CBB7] shadow-sm'
+                                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200' }}">
+                                        %
+                                    </button>
+                                </div>
+
+                                @if($manual_alokasi_type === 'percent')
+                                    <div class="relative w-full sm:w-36 shrink-0">
+                                        <input type="number" step="0.5" min="0" max="500"
+                                            wire:model.live.debounce.350ms="manual_alokasi_persen"
+                                            placeholder="10"
+                                            class="w-full h-[38px] pl-3.5 pr-8 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                        <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-semibold text-stone-400 pointer-events-none">%</span>
+                                    </div>
+                                @else
+                                    <div class="relative w-full sm:w-52 shrink-0"
+                                         x-data="{
+                                            isFocused: false,
+                                            syncTimer: null,
+                                            lastSynced: null,
+                                            displayOp: '',
+                                            formatNum(val) {
+                                                let clean = String(val ?? '').replace(/\D/g, '');
+                                                return clean ? new Intl.NumberFormat('id-ID').format(parseInt(clean, 10)) : '';
+                                            },
+                                            parseNum(val) {
+                                                let clean = String(val ?? '').replace(/\D/g, '');
+                                                return clean ? parseInt(clean, 10) : '';
+                                            },
+                                            onInput(val) {
+                                                this.displayOp = this.formatNum(val);
+                                                const num = this.parseNum(val);
+                                                clearTimeout(this.syncTimer);
+                                                this.syncTimer = setTimeout(() => {
+                                                    if (num !== this.lastSynced) {
+                                                        this.lastSynced = num;
+                                                        $wire.set('alokasi_biaya_tetap', num);
+                                                    }
+                                                }, 400);
+                                            },
+                                            flush() {
+                                                clearTimeout(this.syncTimer);
+                                                const num = this.parseNum(this.displayOp);
+                                                if (num !== this.lastSynced) {
+                                                    this.lastSynced = num;
+                                                    $wire.set('alokasi_biaya_tetap', num);
+                                                }
+                                            },
+                                            init() {
+                                                const initVal = $wire.get('alokasi_biaya_tetap');
+                                                this.lastSynced = (initVal !== '' && initVal !== null && initVal !== undefined && Number(initVal) > 0) ? Math.round(Number(initVal)) : '';
+                                                this.displayOp = this.lastSynced !== '' ? this.formatNum(this.lastSynced) : '';
+                                                this.$watch(() => $wire.alokasi_biaya_tetap, (serverVal) => {
+                                                    if (this.isFocused) return;
+                                                    const normalized = (serverVal !== '' && serverVal !== null && serverVal !== undefined && Number(serverVal) > 0) ? Math.round(Number(serverVal)) : '';
+                                                    if (normalized !== this.lastSynced) {
+                                                        this.lastSynced = normalized;
+                                                        this.displayOp = normalized !== '' ? this.formatNum(normalized) : '';
+                                                    }
+                                                });
+                                            }
+                                         }">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-medium text-stone-400 pointer-events-none">Rp</span>
+                                        <input type="text" inputmode="numeric" x-model="displayOp"
+                                            @focus="isFocused = true"
+                                            @input="onInput($event.target.value)"
+                                            @blur="isFocused = false; flush()"
+                                            @keydown.enter.prevent="flush(); $event.target.blur()"
+                                            placeholder="0"
+                                            class="w-full h-[38px] pl-9 pr-3 text-sm font-semibold tabular-nums border border-stone-200 dark:border-white/10 rounded-lg bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
+                                    </div>
+                                @endif
+
+                                <div class="sm:ml-auto text-xs text-stone-500 dark:text-stone-400 tabular-nums shrink-0">
+                                    <strong class="text-[#102F15] dark:text-[#D8CBB7]">+Rp {{ number_format($calc['biayaTetap'] ?? 0, 0, ',', '.') }}</strong> / porsi
                                 </div>
                             </div>
                         @endif

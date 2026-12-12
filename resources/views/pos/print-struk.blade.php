@@ -111,8 +111,8 @@
             text-align: center;
         }
         .logo-wrapper img {
-            max-height: 38px;
-            max-width: 140px;
+            max-height: 30px;
+            max-width: 110px;
             margin: 0 auto;
             display: block;
             object-fit: contain;
@@ -199,6 +199,16 @@
         }
 
         /* KALKULASI & TOTAL */
+        .calc-list {
+            font-size: 12px;
+            line-height: 1.35;
+            margin: 2px 0;
+        }
+        .calc-list .row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2px;
+        }
         .total-row {
             font-size: 14px;
             font-weight: 700;
@@ -240,10 +250,15 @@
             display: inline-block;
             margin: 0 auto;
         }
-        #qrcode-box img, #qrcode-box canvas {
+        #qrcode-box img {
             display: block !important;
             margin: 0 auto !important;
+            width: 105px;
+            height: 105px;
             image-rendering: pixelated;
+        }
+        #qrcode-box canvas {
+            display: none !important;
         }
 
         @media print {

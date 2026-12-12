@@ -12,7 +12,7 @@ class ReceiptPrintService
     /**
      * Konversi file gambar logo menjadi ESC/POS Monochrome Raster Bit-Image (GS v 0)
      */
-    public static function convertImageToEscPosRaster(?string $imageRelativePath, int $maxWidth = 200): string
+    public static function convertImageToEscPosRaster(?string $imageRelativePath, int $maxWidth = 104, int $maxHeight = 76): string
     {
         if (empty($imageRelativePath)) {
             return "";
@@ -44,8 +44,10 @@ class ReceiptPrintService
                 return "";
             }
 
-            $targetWidth = min($origWidth, $maxWidth);
-            $targetHeight = (int) round(($origHeight / $origWidth) * $targetWidth);
+            // Pertahankan rasio aspek dalam batas maxWidth x maxHeight agar logo kotak/vertikal tidak terlalu besar
+            $scale = min(1.0, $maxWidth / $origWidth, $maxHeight / $origHeight);
+            $targetWidth = max(1, (int) round($origWidth * $scale));
+            $targetHeight = max(1, (int) round($origHeight * $scale));
 
             $resized = imagecreatetruecolor($targetWidth, $targetHeight);
             imagealphablending($resized, false);
@@ -176,7 +178,7 @@ class ReceiptPrintService
         // 0. LOGO CAFE ESC/POS (JIKA ADA & DIAKTIFKAN)
         if (($setting->show_logo_receipt ?? true) && !empty($setting->shop_logo)) {
             // Ukuran logo dibuat lebih pas (144px width) agar tidak terlalu besar dan lama
-            $logoEscPos = self::convertImageToEscPosRaster($setting->shop_logo, 144);
+            $logoEscPos = self::convertImageToEscPosRaster($setting->shop_logo, 104, 76);
             if (!empty($logoEscPos)) {
                 $raw .= $logoEscPos;
                 $raw .= $RESET_BOLD . $FONT_NORMAL; // Reset sesudah gambar raster
@@ -347,7 +349,7 @@ class ReceiptPrintService
 
         // Logo Shift Header
         if (($setting->show_logo_receipt ?? true) && !empty($setting->shop_logo)) {
-            $logoEscPos = self::convertImageToEscPosRaster($setting->shop_logo, 144);
+            $logoEscPos = self::convertImageToEscPosRaster($setting->shop_logo, 104, 76);
             if (!empty($logoEscPos)) {
                 $raw .= $logoEscPos;
                 $raw .= $RESET_BOLD . $FONT_NORMAL;

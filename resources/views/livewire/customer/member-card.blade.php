@@ -448,7 +448,7 @@
                         </span>
                         <h1 class="font-heading font-black text-3xl sm:text-4xl leading-[1.04] tracking-[-0.025em] uppercase">
                             <span class="block text-white">Singgah Lagi,</span>
-                            <span class="block text-[#D8CBB7]">Bawa Pulang Hadiah.</span>
+                            <span class="block text-[#D8CBB7]">Pastikan kamu dapet hadiah lagi.</span>
                         </h1>
                         <p class="text-xs sm:text-sm text-white/70 mt-3 leading-relaxed">
                             Masukkan nomor WhatsApp yang kamu gunakan saat belanja atau klaim struk untuk cek poin &amp; putar Spin Wheel.

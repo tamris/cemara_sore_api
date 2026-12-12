@@ -12,6 +12,7 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 
 #[Layout('components.layouts.app')]
 #[Title('HPP & Margin - Cemara Sore')]
@@ -28,8 +29,11 @@ class HppIndex extends Component
     public $harga_beli = 0;
     public $price = 0;
 
-    // Calculator State
+    // Calculator State (Persisted in URL so F5 refresh & Back/Forward stay inside calculator)
+    #[Url(as: 'calc', except: false)]
     public $showCalculator = false;
+
+    #[Url(as: 'product', except: '')]
     public $selected_product_id = ''; // ID produk yang dipilih dari database
     public $nama_produk = '';
     public $category_id = '';
@@ -42,6 +46,8 @@ class HppIndex extends Component
 
     // Alokasi Biaya Tetap / Operasional Bulanan State
     public $mode_alokasi_ops = 'rincian'; // 'rincian' | 'manual'
+    public $manual_alokasi_type = 'nominal'; // 'nominal' | 'percent'
+    public $manual_alokasi_persen = '';
     public $target_penjualan_bulanan = 3000; // Estimasi total porsi seluruh menu terjual/bulan (basis pembagi beban tetap)
     public $biaya_tetap_items = [
         ['nama' => 'Biaya Sewa Dapur / Tempat Usaha', 'nominal' => 1000000],
@@ -136,6 +142,8 @@ class HppIndex extends Component
                 'target_penjualan_bulanan',
                 'kenaikan_persen',
                 'mode_alokasi_ops',
+                'manual_alokasi_type',
+                'manual_alokasi_persen',
                 'alokasi_biaya_tetap',
                 'selected_tier',
                 'target_laba_bulanan',
@@ -162,6 +170,14 @@ class HppIndex extends Component
     {
         $this->mode_alokasi_ops = $mode;
         $this->updatePriceFromSelectedTier();
+    }
+
+    public function setManualAlokasiType(string $type)
+    {
+        if (in_array($type, ['nominal', 'percent'], true)) {
+            $this->manual_alokasi_type = $type;
+            $this->updatePriceFromSelectedTier();
+        }
     }
 
     public function selectTier($tierKey)
@@ -210,11 +226,17 @@ class HppIndex extends Component
                 if (is_array($meta) && isset($meta['mode_alokasi_ops'])) {
                     $this->mode_alokasi_ops = $meta['mode_alokasi_ops'];
                     if ($this->mode_alokasi_ops === 'manual') {
+                        $this->manual_alokasi_type = ($meta['manual_alokasi_type'] ?? 'nominal') === 'percent' ? 'percent' : 'nominal';
+                        $this->manual_alokasi_persen = isset($meta['manual_alokasi_persen']) && $meta['manual_alokasi_persen'] !== ''
+                            ? (float) $meta['manual_alokasi_persen']
+                            : '';
                         $this->alokasi_biaya_tetap = !empty($meta['manual_alokasi_nominal']) 
                             ? (float) $meta['manual_alokasi_nominal'] 
                             : ((float) $product->operational_cost ?: '');
                     } else {
                         // Jika mode Rekomendasi/Rincian, kosongkan input manual agar tidak tercampur
+                        $this->manual_alokasi_type = 'nominal';
+                        $this->manual_alokasi_persen = '';
                         $this->alokasi_biaya_tetap = '';
                     }
 
@@ -230,6 +252,8 @@ class HppIndex extends Component
                 } else {
                     // Default untuk produk yang belum memiliki metadata
                     $this->mode_alokasi_ops = 'rincian';
+                    $this->manual_alokasi_type = 'nominal';
+                    $this->manual_alokasi_persen = '';
                     $this->alokasi_biaya_tetap = '';
                     $this->kenaikan_persen = 0;
                     $this->selected_tier = 'standar';
@@ -268,6 +292,8 @@ class HppIndex extends Component
             $this->category_id = '';
             $this->price = 0;
             $this->alokasi_biaya_tetap = '';
+            $this->manual_alokasi_type = 'nominal';
+            $this->manual_alokasi_persen = '';
             $this->mode_alokasi_ops = 'rincian';
             $this->kenaikan_persen = 0;
             $this->selected_tier = 'standar';
@@ -332,11 +358,26 @@ class HppIndex extends Component
         }
     }
 
+    public function mount()
+    {
+        if ($this->showCalculator) {
+            if (!empty($this->selected_product_id)) {
+                $this->updatedSelectedProductId($this->selected_product_id);
+            } elseif (empty($this->bahan_baku)) {
+                $this->addIngredientRow();
+            }
+        }
+    }
+
     public function toggleCalculator()
     {
         $this->showCalculator = !$this->showCalculator;
-        if ($this->showCalculator && empty($this->bahan_baku)) {
-            $this->addIngredientRow();
+        if ($this->showCalculator) {
+            if (empty($this->bahan_baku)) {
+                $this->addIngredientRow();
+            }
+        } else {
+            $this->selected_product_id = '';
         }
     }
 
@@ -530,6 +571,9 @@ class HppIndex extends Component
 
         if ($this->mode_alokasi_ops === 'rincian') {
             $biayaTetap = $totalBiayaTetapBulanan > 0 ? round($totalBiayaTetapBulanan / $targetUnits) : 0;
+        } elseif ($this->manual_alokasi_type === 'percent') {
+            $pct = is_numeric($this->manual_alokasi_persen) ? max(0, min(500, (float) $this->manual_alokasi_persen)) : 0;
+            $biayaTetap = round(($totalVariable * $pct) / 100);
         } else {
             $biayaTetap = !empty($this->alokasi_biaya_tetap) ? (float) $this->alokasi_biaya_tetap : 0;
         }
@@ -702,7 +746,9 @@ class HppIndex extends Component
 
             $pricingMetadata = [
                 'mode_alokasi_ops' => $this->mode_alokasi_ops,
-                'manual_alokasi_nominal' => ($this->mode_alokasi_ops === 'manual') ? (float) $this->alokasi_biaya_tetap : '',
+                'manual_alokasi_type' => $this->manual_alokasi_type,
+                'manual_alokasi_nominal' => ($this->mode_alokasi_ops === 'manual' && $this->manual_alokasi_type === 'nominal') ? (float) $this->alokasi_biaya_tetap : '',
+                'manual_alokasi_persen' => ($this->mode_alokasi_ops === 'manual' && $this->manual_alokasi_type === 'percent') ? (float) $this->manual_alokasi_persen : '',
                 'selected_tier' => $this->selected_tier,
                 'kenaikan_persen' => $this->kenaikan_persen,
                 'target_penjualan_bulanan' => $this->target_penjualan_bulanan,
@@ -722,7 +768,9 @@ class HppIndex extends Component
             // UPDATE PRODUK YANG SUDAH ADA
             $pricingMetadata = [
                 'mode_alokasi_ops' => $this->mode_alokasi_ops,
-                'manual_alokasi_nominal' => ($this->mode_alokasi_ops === 'manual') ? (float) $this->alokasi_biaya_tetap : '',
+                'manual_alokasi_type' => $this->manual_alokasi_type,
+                'manual_alokasi_nominal' => ($this->mode_alokasi_ops === 'manual' && $this->manual_alokasi_type === 'nominal') ? (float) $this->alokasi_biaya_tetap : '',
+                'manual_alokasi_persen' => ($this->mode_alokasi_ops === 'manual' && $this->manual_alokasi_type === 'percent') ? (float) $this->manual_alokasi_persen : '',
                 'selected_tier' => $this->selected_tier,
                 'kenaikan_persen' => $this->kenaikan_persen,
                 'target_penjualan_bulanan' => $this->target_penjualan_bulanan,

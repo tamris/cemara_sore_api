@@ -105,19 +105,19 @@
                 <div class="lg:col-span-8 space-y-6">
                     <span class="inline-flex items-center gap-2.5 text-[10.5px] font-heading font-bold uppercase tracking-[0.26em] text-[#D8CBB7] reveal-up">
                         <span class="w-6 h-px bg-[#D8CBB7]/70"></span>
-                        <span>Cemara Sore &mdash; Coffee House</span>
+                        <span>Cemara Sore &mdash; by Cemara Group</span>
                     </span>
 
                     <h1 class="font-heading font-black text-[2.75rem] sm:text-6xl lg:text-[5rem] leading-[0.98] tracking-[-0.03em] uppercase reveal-up delay-100">
-                        <span class="block text-white">Kopi yang Pas</span>
-                        <span class="block text-[#D8CBB7]">Untuk Sore</span>
-                        <span class="block text-white">Yang Panjang.</span>
+                        <span class="block text-white">Teresesat</span>
+                        <span class="block text-[#D8CBB7]">di tempat</span>
+                        <span class="block text-white">yang tepat.</span>
                     </h1>
 
                     <p class="text-sm sm:text-base text-white/80 font-body leading-relaxed max-w-lg reveal-up delay-200">
                         {{ $selfOrderEnabled
-                            ? 'Seduhan bersih, ruang yang teduh, dan waktu yang tidak perlu diburu-buru. Pilih meja favoritmu, lalu pesan langsung dari sini.'
-                            : 'Seduhan bersih, ruang yang teduh, dan waktu yang tidak perlu diburu-buru. Mampir sebentar atau duduk santai sampai malam.' }}
+                            ? 'SPOT HANGOUT / WFC DI SADITAN BREBES'
+                            : 'SPOT HANGOUT / WFC DI SADITAN BREBES' }}
                     </p>
 
                     <div class="pt-2 flex flex-wrap items-center gap-3.5 reveal-up delay-300">
@@ -841,13 +841,13 @@
                         07 / Lokasi
                     </span>
                     <h2 class="font-heading font-black text-3xl sm:text-5xl uppercase tracking-[-0.02em] leading-[1.04]">
-                        Sampai Ketemu <span class="text-[#D8CBB7]">Sore Ini.</span>
+                        Sampai Ketemu <span class="text-[#D8CBB7]">Hari Ini.</span>
                     </h2>
                     <p class="text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed pt-1">
                         {{ $setting->address ?? 'Atur alamat lengkap Cemara Sore melalui menu Pengaturan Toko.' }}
                     </p>
                     <p class="text-xs font-heading font-semibold uppercase tracking-[0.16em] text-[#D8CBB7]/85 pt-1">
-                        Setiap Hari &bull; 08:00 &mdash; 22:00 WIB
+                        Setiap Hari &bull; 08:00 &mdash; 00:00 WIB
                     </p>
                 </div>
 

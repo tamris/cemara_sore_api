@@ -874,21 +874,28 @@
                     this.destroyed = false;
                     this.bootCharts(0);
 
-                    // Watch dark mode & sidebar collapse changes
-                    this.themeObserver = new MutationObserver((mutations) => {
-                        if (this.destroyed || !this.$el.isConnected) return;
-                        for (const mutation of mutations) {
-                            if (mutation.attributeName === 'class') {
-                                clearTimeout(this.themeTimer);
-                                this.themeTimer = setTimeout(() => {
-                                    this.updateThemeSmoothly();
-                                }, 15);
-                                clearTimeout(this.resizeTimer);
-                                this.resizeTimer = setTimeout(() => {
-                                    window.dispatchEvent(new Event('resize'));
-                                }, 220);
-                                break;
-                            }
+                    // Watch ONLY actual dark-mode or sidebar-collapse changes (ignore 'navigating' class mutations)
+                    let lastDark = document.documentElement.classList.contains('dark');
+                    let lastCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+                    this.themeObserver = new MutationObserver(() => {
+                        if (this.destroyed || !this.$el.isConnected || document.documentElement.classList.contains('navigating')) return;
+                        const nowDark = document.documentElement.classList.contains('dark');
+                        const nowCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+
+                        if (nowDark !== lastDark) {
+                            lastDark = nowDark;
+                            clearTimeout(this.themeTimer);
+                            this.themeTimer = setTimeout(() => {
+                                this.updateThemeSmoothly();
+                            }, 15);
+                        }
+
+                        if (nowCollapsed !== lastCollapsed) {
+                            lastCollapsed = nowCollapsed;
+                            clearTimeout(this.resizeTimer);
+                            this.resizeTimer = setTimeout(() => {
+                                window.dispatchEvent(new Event('resize'));
+                            }, 220);
                         }
                     });
                     this.themeObserver.observe(document.documentElement, {
@@ -896,7 +903,13 @@
                         attributeFilter: ['class']
                     });
 
-                    this._navigatingHandler = () => this.destroyCharts();
+                    this._navigatingHandler = () => {
+                        this.destroyed = true;
+                        clearTimeout(this.retryTimer);
+                        clearTimeout(this.themeTimer);
+                        clearTimeout(this.resizeTimer);
+                        this.destroyCharts();
+                    };
                     document.addEventListener('livewire:navigating', this._navigatingHandler);
 
                     if (window.Livewire && typeof window.Livewire.hook === 'function') {
@@ -910,6 +923,12 @@
 
                 bootCharts(attempt) {
                     if (this.destroyed || !this.$el || !this.$el.isConnected) return;
+
+                    // Wait until SPA 'navigating' class (transition: none) clears so mount animations play smoothly
+                    if (document.documentElement.classList.contains('navigating') && attempt < 15) {
+                        this.retryTimer = setTimeout(() => this.bootCharts(attempt + 1), 35);
+                        return;
+                    }
 
                     if (typeof window.ApexCharts === 'undefined') {
                         if (attempt === 0 && !document.querySelector('script[src*="apexcharts"]')) {
@@ -1224,23 +1243,31 @@
                     this.destroyed = false;
                     this.bootCharts(0);
 
-                    this.themeObserver = new MutationObserver((mutations) => {
-                        if (this.destroyed || !this.$el.isConnected) return;
-                        for (const mutation of mutations) {
-                            if (mutation.attributeName === 'class') {
-                                clearTimeout(this.themeTimer);
-                                this.themeTimer = setTimeout(() => {
-                                    this.hourlySig = null;
-                                    this.weekdaySig = null;
-                                    this.categorySig = null;
-                                    this.renderCharts();
-                                }, 20);
-                                clearTimeout(this.resizeTimer);
-                                this.resizeTimer = setTimeout(() => {
-                                    window.dispatchEvent(new Event('resize'));
-                                }, 220);
-                                break;
-                            }
+                    // Watch ONLY actual dark-mode or sidebar-collapse changes (ignore 'navigating' class mutations)
+                    let lastDark = document.documentElement.classList.contains('dark');
+                    let lastCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+                    this.themeObserver = new MutationObserver(() => {
+                        if (this.destroyed || !this.$el.isConnected || document.documentElement.classList.contains('navigating')) return;
+                        const nowDark = document.documentElement.classList.contains('dark');
+                        const nowCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+
+                        if (nowDark !== lastDark) {
+                            lastDark = nowDark;
+                            clearTimeout(this.themeTimer);
+                            this.themeTimer = setTimeout(() => {
+                                this.hourlySig = null;
+                                this.weekdaySig = null;
+                                this.categorySig = null;
+                                this.renderCharts();
+                            }, 20);
+                        }
+
+                        if (nowCollapsed !== lastCollapsed) {
+                            lastCollapsed = nowCollapsed;
+                            clearTimeout(this.resizeTimer);
+                            this.resizeTimer = setTimeout(() => {
+                                window.dispatchEvent(new Event('resize'));
+                            }, 220);
                         }
                     });
                     this.themeObserver.observe(document.documentElement, {
@@ -1248,7 +1275,13 @@
                         attributeFilter: ['class']
                     });
 
-                    this._navigatingHandler = () => this.destroyCharts();
+                    this._navigatingHandler = () => {
+                        this.destroyed = true;
+                        clearTimeout(this.retryTimer);
+                        clearTimeout(this.themeTimer);
+                        clearTimeout(this.resizeTimer);
+                        this.destroyCharts();
+                    };
                     document.addEventListener('livewire:navigating', this._navigatingHandler);
 
                     if (window.Livewire && typeof window.Livewire.hook === 'function') {
@@ -1262,6 +1295,12 @@
 
                 bootCharts(attempt) {
                     if (this.destroyed || !this.$el || !this.$el.isConnected) return;
+
+                    // Wait until SPA 'navigating' class (transition: none) clears so mount animations play smoothly
+                    if (document.documentElement.classList.contains('navigating') && attempt < 15) {
+                        this.retryTimer = setTimeout(() => this.bootCharts(attempt + 1), 35);
+                        return;
+                    }
 
                     if (typeof window.ApexCharts === 'undefined') {
                         if (attempt === 0 && !document.querySelector('script[src*="apexcharts"]')) {
