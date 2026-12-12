@@ -23,6 +23,9 @@ class MemberCard extends Component
     public $setting = null;
     public $activeTab = 'spin'; // spin | vouchers | history
     public $spinError = '';
+    public $spinSessionExpiresAt = null; // Unix timestamp jika sesi 5 menit aktif
+    public $spinCodeInput = '';
+    public $spinCodeError = '';
 
     public function mount()
     {
@@ -71,7 +74,75 @@ class MemberCard extends Component
         $this->vouchers = [];
         $this->searched = false;
         $this->spinError = '';
+        $this->spinSessionExpiresAt = null;
+        $this->spinCodeInput = '';
+        $this->spinCodeError = '';
         $this->phone = '';
+    }
+
+    public function syncSpinSessionState(): void
+    {
+        if (!$this->customer) {
+            $this->spinSessionExpiresAt = null;
+            return;
+        }
+
+        $sessionKey = "member_spin_session.{$this->customer->id}";
+        $sessionId = session($sessionKey);
+        if (!$sessionId) {
+            $this->spinSessionExpiresAt = null;
+            return;
+        }
+
+        $active = LoyaltyService::getActiveUnlockedSpinSession($this->customer, (int) $sessionId);
+        if ($active) {
+            $this->spinSessionExpiresAt = $active->expires_at->timestamp;
+        } else {
+            session()->forget($sessionKey);
+            $this->spinSessionExpiresAt = null;
+        }
+    }
+
+    /**
+     * Verifikasi kode 6 digit dari kasir untuk membuka sesi spin selama 5 menit
+     */
+    public function unlockSpinSession(?string $code = null): array
+    {
+        $this->spinCodeError = '';
+        $this->spinError = '';
+
+        if (!$this->customer) {
+            return ['success' => false, 'message' => 'Silakan masuk dengan nomor WhatsApp terlebih dahulu.'];
+        }
+
+        $rateKey = 'spin-unlock:' . request()->ip() . ':' . $this->customer->id;
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            $seconds = RateLimiter::availableIn($rateKey);
+            $msg = "Terlalu banyak percobaan kode salah. Coba lagi dalam {$seconds} detik.";
+            $this->spinCodeError = $msg;
+            return ['success' => false, 'message' => $msg];
+        }
+
+        $rawCode = $code !== null ? $code : (string) $this->spinCodeInput;
+        $result = LoyaltyService::unlockSpinSession($this->customer, $rawCode);
+
+        if (!$result['success']) {
+            RateLimiter::hit($rateKey, 300);
+            $this->spinCodeError = $result['message'];
+            return ['success' => false, 'message' => $result['message']];
+        }
+
+        RateLimiter::clear($rateKey);
+        session()->put("member_spin_session.{$this->customer->id}", $result['session']->id);
+        $this->spinSessionExpiresAt = $result['expires_at_ts'];
+        $this->spinCodeInput = '';
+        $this->spinCodeError = '';
+
+        return [
+            'success' => true,
+            'expiresAtTs' => $result['expires_at_ts'],
+            'message' => $result['message'],
+        ];
     }
 
     public function refreshCustomerData(): void
@@ -96,6 +167,8 @@ class MemberCard extends Component
             ->latest()
             ->take(20)
             ->get();
+
+        $this->syncSpinSessionState();
     }
 
     /**
@@ -119,11 +192,22 @@ class MemberCard extends Component
         RateLimiter::hit($ipKey, 60);
         RateLimiter::hit($custKey, 60);
 
-        $result = LoyaltyService::spinWheel($this->customer, $this->setting);
+        $sessionKey = "member_spin_session.{$this->customer->id}";
+        $sessionId = session($sessionKey);
+
+        $result = LoyaltyService::spinWheel($this->customer, $this->setting, $sessionId ? (int) $sessionId : null);
 
         if (!$result['success']) {
+            if (!empty($result['requires_code'])) {
+                session()->forget($sessionKey);
+                $this->spinSessionExpiresAt = null;
+            }
             $this->spinError = $result['message'];
-            return ['success' => false, 'message' => $result['message']];
+            return [
+                'success' => false,
+                'requiresCode' => !empty($result['requires_code']),
+                'message' => $result['message'],
+            ];
         }
 
         $this->refreshCustomerData();

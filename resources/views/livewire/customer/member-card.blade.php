@@ -187,15 +187,93 @@
                                      wonModal: false,
                                      wonData: null,
                                      errorMsg: '',
+                                     codeModal: false,
+                                     codeInput: '',
+                                     codeError: '',
+                                     verifyingCode: false,
+                                     expiresAtTs: {{ $spinSessionExpiresAt ? (int) $spinSessionExpiresAt : 'null' }},
+                                     remainingSec: 0,
+                                     timerId: null,
+                                     init() {
+                                         this.tickTimer();
+                                         this.timerId = setInterval(() => this.tickTimer(), 1000);
+                                     },
+                                     destroy() {
+                                         if (this.timerId) clearInterval(this.timerId);
+                                     },
+                                     tickTimer() {
+                                         if (!this.expiresAtTs) {
+                                             this.remainingSec = 0;
+                                             return;
+                                         }
+                                         const diff = Math.floor(this.expiresAtTs - (Date.now() / 1000));
+                                         if (diff <= 0) {
+                                             this.remainingSec = 0;
+                                             this.expiresAtTs = null;
+                                         } else {
+                                             this.remainingSec = diff;
+                                         }
+                                     },
+                                     formatRemaining() {
+                                         const m = Math.floor(this.remainingSec / 60);
+                                         const s = this.remainingSec % 60;
+                                         return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+                                     },
+                                     openCodeModal() {
+                                         this.codeInput = '';
+                                         this.codeError = '';
+                                         this.codeModal = true;
+                                         this.$nextTick(() => this.$refs.spinCodeField?.focus());
+                                     },
+                                     async submitSpinCode() {
+                                         if (this.verifyingCode) return;
+                                         const digits = String(this.codeInput || '').replace(/\D/g, '');
+                                         if (digits.length !== 6) {
+                                             this.codeError = 'Masukkan 6 digit kode spin dari kasir.';
+                                             return;
+                                         }
+                                         this.verifyingCode = true;
+                                         this.codeError = '';
+                                         try {
+                                             const res = await $wire.unlockSpinSession(digits);
+                                             if (!res || !res.success) {
+                                                 this.codeError = (res && res.message) ? res.message : 'Kode tidak valid.';
+                                                 this.verifyingCode = false;
+                                                 return;
+                                             }
+                                             this.expiresAtTs = res.expiresAtTs;
+                                             this.tickTimer();
+                                             this.codeModal = false;
+                                             this.codeInput = '';
+                                             this.verifyingCode = false;
+                                             // Langsung putar roda begitu sesi berhasil dibuka
+                                             this.startSpin();
+                                         } catch (e) {
+                                             this.codeError = 'Gangguan jaringan. Coba lagi.';
+                                             this.verifyingCode = false;
+                                         }
+                                     },
                                      async startSpin() {
                                          if (this.spinning) return;
                                          this.errorMsg = '';
+                                         this.tickTimer();
+                                         if (this.remainingSec <= 0) {
+                                             this.openCodeModal();
+                                             return;
+                                         }
                                          this.spinning = true;
                                          try {
                                              const res = await $wire.spin();
                                              if (!res || !res.success) {
-                                                 this.errorMsg = (res && res.message) ? res.message : 'Gagal memutar roda. Coba lagi.';
                                                  this.spinning = false;
+                                                 if (res && res.requiresCode) {
+                                                     this.expiresAtTs = null;
+                                                     this.remainingSec = 0;
+                                                     this.openCodeModal();
+                                                     this.codeError = res.message || 'Sesi spin berakhir. Minta kode baru ke kasir.';
+                                                     return;
+                                                 }
+                                                 this.errorMsg = (res && res.message) ? res.message : 'Gagal memutar roda. Coba lagi.';
                                                  return;
                                              }
                                              const slices = Math.max(1, res.totalSlices || 1);
@@ -226,6 +304,23 @@
                                     @endphp
 
                                     <div class="flex flex-col items-center">
+                                        {{-- Session Status Indicator --}}
+                                        <div class="mb-4">
+                                            <div x-show="remainingSec > 0" x-cloak
+                                                 class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px] font-semibold">
+                                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                                <span>Sesi Spin Aktif</span>
+                                                <span class="font-mono font-bold text-white tabular-nums" x-text="formatRemaining()"></span>
+                                            </div>
+                                            @if($canSpin)
+                                                <div x-show="remainingSec <= 0"
+                                                     class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.05] border border-[#D8CBB7]/25 text-[#D8CBB7]/90 text-[11px] font-medium">
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                                    <span>Minta kode 6 digit ke kasir untuk memutar</span>
+                                                </div>
+                                            @endif
+                                        </div>
+
                                         <div class="relative w-[290px] h-[290px] sm:w-[330px] sm:h-[330px] flex items-center justify-center">
                                             <div class="absolute inset-4 rounded-full bg-[#D8CBB7]/10 blur-xl pointer-events-none"></div>
 
@@ -303,7 +398,9 @@
                                         @endif
 
                                         <p class="text-[11px] text-white/55 text-center mt-5">
-                                            @if($canSpin)
+                                            @if(!($setting->point_enabled ?? true))
+                                                <span class="text-amber-300 font-semibold">Program Loyalty &amp; Spin Wheel sedang dinonaktifkan sementara oleh kafe.</span>
+                                            @elseif($canSpin)
                                                 Tekan <strong class="text-[#D8CBB7]">SPIN</strong> di tengah roda &middot; 100% pasti dapat hadiah voucher ({{ \App\Services\LoyaltyService::getVoucherExpiryDays($setting) }} hari)
                                             @else
                                                 Butuh <strong class="text-[#D8CBB7]">{{ $pointsNeeded }} poin lagi</strong> buat putar roda &middot; 100% pasti dapat hadiah
@@ -342,6 +439,56 @@
                                                         Tutup
                                                     </button>
                                                 </div>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- 6-DIGIT CASHIER SPIN CODE MODAL --}}
+                                    <template x-teleport="body">
+                                        <div x-show="codeModal" x-cloak
+                                             @keydown.window.escape="codeModal = false"
+                                             class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+                                            <div @click.outside="codeModal = false"
+                                                 class="bg-[#0F2713] text-white rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl border border-[#D8CBB7]/30 space-y-5">
+                                                <div class="w-12 h-12 mx-auto rounded-2xl bg-[#D8CBB7]/15 border border-[#D8CBB7]/30 flex items-center justify-center text-[#D8CBB7]">
+                                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <rect x="3" y="11" width="18" height="11" rx="2"/>
+                                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                                    </svg>
+                                                </div>
+                                                <div>
+                                                    <span class="text-[10px] font-heading font-bold uppercase tracking-[0.22em] text-[#D8CBB7]">Verifikasi Kasir</span>
+                                                    <h3 class="text-lg font-heading font-black uppercase tracking-tight text-white mt-1">Masukkan Kode Spin</h3>
+                                                    <p class="text-xs text-white/65 mt-1.5 leading-relaxed">
+                                                        Minta <strong class="text-[#D8CBB7]">kode 6 digit</strong> ke kasir. Setelah terbuka, sesi spin aktif selama <strong class="text-white">5 menit</strong>.
+                                                    </p>
+                                                </div>
+
+                                                <form @submit.prevent="submitSpinCode()" class="space-y-3.5">
+                                                    <input type="text"
+                                                           x-ref="spinCodeField"
+                                                           x-model="codeInput"
+                                                           @input="codeInput = codeInput.replace(/\D/g, '').slice(0, 6)"
+                                                           inputmode="numeric"
+                                                           autocomplete="one-time-code"
+                                                           maxlength="6"
+                                                           placeholder="000000"
+                                                           class="w-full px-4 py-3.5 rounded-2xl bg-[#091A0C] border border-[#D8CBB7]/40 text-center font-mono font-black text-2xl tracking-[0.35em] text-[#D8CBB7] placeholder:text-white/20 focus:outline-none focus:border-[#D8CBB7]">
+
+                                                    <div x-show="codeError" x-cloak class="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs font-medium" x-text="codeError"></div>
+
+                                                    <div class="flex gap-2.5 pt-1">
+                                                        <button type="button" @click="codeModal = false"
+                                                                class="py-3 px-4 rounded-full border border-white/20 text-white/80 hover:bg-white/10 font-heading font-bold text-[10.5px] uppercase tracking-[0.16em] cursor-pointer transition">
+                                                            Batal
+                                                        </button>
+                                                        <button type="submit" :disabled="verifyingCode"
+                                                                class="flex-1 py-3 px-4 rounded-full bg-[#D8CBB7] hover:bg-white text-[#102F15] font-heading font-black text-[10.5px] uppercase tracking-[0.16em] cursor-pointer transition disabled:opacity-60">
+                                                            <span x-show="!verifyingCode">Buka &amp; Putar</span>
+                                                            <span x-show="verifyingCode" x-cloak>Memverifikasi...</span>
+                                                        </button>
+                                                    </div>
+                                                </form>
                                             </div>
                                         </div>
                                     </template>

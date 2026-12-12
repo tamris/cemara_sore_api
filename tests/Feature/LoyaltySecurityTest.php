@@ -174,16 +174,80 @@ class LoyaltySecurityTest extends TestCase
             'points_balance' => 20,
         ]);
 
+        $cashier = User::factory()->create(['role' => 'kasir', 'is_active' => true]);
+        $session = LoyaltyService::generateSpinSession($customer, $cashier);
+        $unlock = LoyaltyService::unlockSpinSession($customer, $session->code);
+        $this->assertTrue($unlock['success']);
+
         // 1st spin succeeds and decrements stock to 0
-        $first = LoyaltyService::spinWheel($customer, $setting);
+        $first = LoyaltyService::spinWheel($customer, $setting, $session->id);
         $this->assertTrue($first['success']);
         $this->assertSame(0, $limitedPrize->fresh()->stock);
         $this->assertSame(10, $customer->fresh()->points_balance);
 
         // 2nd spin fails because all prize quotas are exhausted; points untouched
-        $second = LoyaltyService::spinWheel($customer, $setting);
+        $second = LoyaltyService::spinWheel($customer, $setting, $session->id);
         $this->assertFalse($second['success']);
         $this->assertSame(10, $customer->fresh()->points_balance);
+    }
+
+    public function test_spin_session_requires_cashier_code_allows_multi_spin_and_blocks_expired_or_revoked(): void
+    {
+        $setting = $this->createSetting();
+        SpinPrize::query()->delete();
+        SpinPrize::create([
+            'name' => 'Potongan Rp 5.000',
+            'type' => 'discount_nominal',
+            'value' => 5000,
+            'weight' => 100,
+            'stock' => null,
+            'color' => '#102F15',
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        $customerA = Customer::create(['name' => 'Andi', 'phone' => '081211110001', 'points_balance' => 30]);
+        $customerB = Customer::create(['name' => 'Budi', 'phone' => '081211110002', 'points_balance' => 30]);
+        $cashier = User::factory()->create(['role' => 'kasir', 'is_active' => true]);
+
+        // 1. Spin without session is blocked
+        $blocked = LoyaltyService::spinWheel($customerA, $setting, null);
+        $this->assertFalse($blocked['success']);
+        $this->assertTrue($blocked['requires_code'] ?? false);
+
+        // 2. Cashier generates 6-digit code for customerA
+        $session = LoyaltyService::generateSpinSession($customerA, $cashier, 5);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $session->code);
+
+        // 3. CustomerB cannot unlock CustomerA's code (strict customer binding)
+        $wrongMember = LoyaltyService::unlockSpinSession($customerB, $session->code);
+        $this->assertFalse($wrongMember['success']);
+
+        // 4. CustomerA unlocks with valid code -> can spin multiple times within 5 minutes
+        $unlocked = LoyaltyService::unlockSpinSession($customerA, $session->code);
+        $this->assertTrue($unlocked['success']);
+
+        $spin1 = LoyaltyService::spinWheel($customerA, $setting, $session->id);
+        $this->assertTrue($spin1['success']);
+        $spin2 = LoyaltyService::spinWheel($customerA, $setting, $session->id);
+        $this->assertTrue($spin2['success']);
+        $this->assertSame(10, $customerA->fresh()->points_balance);
+        $this->assertSame(2, $session->fresh()->spins_count);
+
+        // 5. Revoked session is immediately rejected by backend
+        LoyaltyService::revokeActiveSpinSessions($customerA, $cashier);
+        $afterRevoke = LoyaltyService::spinWheel($customerA, $setting, $session->id);
+        $this->assertFalse($afterRevoke['success']);
+        $this->assertTrue($afterRevoke['requires_code'] ?? false);
+
+        // 6. Expired session (> 5 minutes) is rejected by backend
+        $session2 = LoyaltyService::generateSpinSession($customerA, $cashier, 5);
+        LoyaltyService::unlockSpinSession($customerA, $session2->code);
+        $session2->update(['expires_at' => now()->subSecond()]);
+
+        $afterExpire = LoyaltyService::spinWheel($customerA, $setting, $session2->id);
+        $this->assertFalse($afterExpire['success']);
+        $this->assertTrue($afterExpire['requires_code'] ?? false);
     }
 
     public function test_voucher_validation_blocks_cross_member_mismatch_and_reuse(): void

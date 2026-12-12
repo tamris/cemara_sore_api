@@ -8,13 +8,17 @@ use App\Models\MemberVoucher;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\SpinPrize;
+use App\Models\SpinSession;
 use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class LoyaltyService
 {
+    public const SPIN_SESSION_TTL_MINUTES = 5;
     /**
      * Normalisasi nomor telepon ke format standar (08xxx)
      */
@@ -395,9 +399,134 @@ class LoyaltyService
     }
 
     /**
-     * Putar Spin Wheel (100% dapat hadiah, atomic row lock + cooldown lock + validasi stok hadiah)
+     * Generate kode 6 digit sesi Spin Wheel dari kasir (aktif selama 5 menit, terikat ke member)
      */
-    public static function spinWheel(Customer $customer, ?Setting $setting = null): array
+    public static function generateSpinSession(Customer $customer, ?User $staff = null, int $ttlMinutes = self::SPIN_SESSION_TTL_MINUTES): SpinSession
+    {
+        $ttlMinutes = max(1, min(30, $ttlMinutes));
+
+        return DB::transaction(function () use ($customer, $staff, $ttlMinutes) {
+            // Nonaktifkan sesi aktif sebelumnya milik member ini agar tidak menumpuk
+            SpinSession::where('customer_id', $customer->id)
+                ->whereNull('revoked_at')
+                ->where('expires_at', '>', now())
+                ->update(['revoked_at' => now()]);
+
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+            $session = SpinSession::create([
+                'customer_id' => $customer->id,
+                'generated_by' => $staff?->id,
+                'code' => $code,
+                'expires_at' => now()->addMinutes($ttlMinutes),
+            ]);
+
+            Log::info('[SECURITY_AUDIT] Spin session generated', [
+                'spin_session_id' => $session->id,
+                'customer_id' => $customer->id,
+                'generated_by' => $staff?->id,
+                'expires_at' => $session->expires_at->toIso8601String(),
+            ]);
+
+            return $session;
+        });
+    }
+
+    /**
+     * Batalkan semua sesi spin aktif milik member
+     */
+    public static function revokeActiveSpinSessions(Customer $customer, ?User $staff = null): int
+    {
+        $count = SpinSession::where('customer_id', $customer->id)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->update(['revoked_at' => now()]);
+
+        if ($count > 0) {
+            Log::info('[SECURITY_AUDIT] Spin session revoked', [
+                'customer_id' => $customer->id,
+                'revoked_by' => $staff?->id,
+                'count' => $count,
+            ]);
+        }
+
+        return $count;
+    }
+
+    /**
+     * Verifikasi & buka kunci sesi spin 5 menit menggunakan kode 6 digit dari kasir
+     */
+    public static function unlockSpinSession(Customer $customer, string $code): array
+    {
+        $cleanCode = preg_replace('/\D/', '', trim($code));
+        if (strlen($cleanCode) !== 6) {
+            return [
+                'success' => false,
+                'message' => 'Masukkan 6 digit kode spin dari kasir.',
+            ];
+        }
+
+        return DB::transaction(function () use ($customer, $cleanCode) {
+            $session = SpinSession::where('customer_id', $customer->id)
+                ->whereNull('revoked_at')
+                ->where('expires_at', '>', now())
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$session || !hash_equals((string) $session->code, $cleanCode)) {
+                Log::warning('[SECURITY_AUDIT] Invalid spin session code attempt', [
+                    'customer_id' => $customer->id,
+                    'has_active_session' => (bool) $session,
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'Kode spin tidak valid atau sudah kedaluwarsa. Minta kode baru ke kasir.',
+                ];
+            }
+
+            if ($session->unlocked_at === null) {
+                $session->unlocked_at = now();
+                $session->save();
+            }
+
+            Log::info('[SECURITY_AUDIT] Spin session unlocked', [
+                'spin_session_id' => $session->id,
+                'customer_id' => $customer->id,
+                'expires_at' => $session->expires_at->toIso8601String(),
+            ]);
+
+            return [
+                'success' => true,
+                'message' => 'Sesi spin aktif! Kamu bisa memutar roda selama masa aktif berlangsung.',
+                'session' => $session,
+                'expires_at_ts' => $session->expires_at->timestamp,
+            ];
+        });
+    }
+
+    /**
+     * Ambil sesi spin yang sudah terbuka & masih aktif untuk member
+     */
+    public static function getActiveUnlockedSpinSession(Customer $customer, ?int $sessionId = null): ?SpinSession
+    {
+        $query = SpinSession::where('customer_id', $customer->id)
+            ->whereNull('revoked_at')
+            ->whereNotNull('unlocked_at')
+            ->where('expires_at', '>', now());
+
+        if ($sessionId !== null) {
+            $query->where('id', $sessionId);
+        }
+
+        return $query->latest('id')->first();
+    }
+
+    /**
+     * Putar Spin Wheel (100% dapat hadiah, wajib sesi kasir aktif + atomic row lock + cooldown lock + validasi stok hadiah)
+     */
+    public static function spinWheel(Customer $customer, ?Setting $setting = null, ?int $spinSessionId = null): array
     {
         $setting = $setting ?? self::getSetting();
 
@@ -405,6 +534,14 @@ class LoyaltyService
             return [
                 'success' => false,
                 'message' => 'Program loyalty sedang tidak aktif.',
+            ];
+        }
+
+        if ($spinSessionId === null) {
+            return [
+                'success' => false,
+                'message' => 'Sesi spin belum aktif. Minta kode 6 digit ke kasir terlebih dahulu.',
+                'requires_code' => true,
             ];
         }
 
@@ -421,7 +558,24 @@ class LoyaltyService
         }
 
         try {
-            return DB::transaction(function () use ($customer, $spinCost, $expiryDays) {
+            return DB::transaction(function () use ($customer, $spinCost, $expiryDays, $spinSessionId) {
+                // Validasi sesi spin aktif & terikat ke member secara atomic di server
+                $lockedSession = SpinSession::where('id', $spinSessionId)
+                    ->where('customer_id', $customer->id)
+                    ->whereNull('revoked_at')
+                    ->whereNotNull('unlocked_at')
+                    ->where('expires_at', '>', now())
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$lockedSession) {
+                    return [
+                        'success' => false,
+                        'message' => 'Sesi spin sudah berakhir atau belum dibuka. Minta kode 6 digit baru ke kasir.',
+                        'requires_code' => true,
+                    ];
+                }
+
                 $lockedCustomer = Customer::where('id', $customer->id)->lockForUpdate()->first();
                 if (!$lockedCustomer) {
                     return [
@@ -517,6 +671,8 @@ class LoyaltyService
                     'balance_after' => $lockedCustomer->points_balance,
                     'description' => "Spin Wheel: {$wonPrize->name} ({$code})",
                 ]);
+
+                $lockedSession->increment('spins_count');
 
                 return [
                     'success' => true,

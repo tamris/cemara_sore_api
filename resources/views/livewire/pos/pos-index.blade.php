@@ -84,6 +84,16 @@
 
                 {{-- Utility Actions --}}
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" wire:click="openSpinCodeModal"
+                        class="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] hover:bg-stone-50 dark:hover:bg-white/10 text-stone-800 dark:text-stone-200 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                        title="Generate kode 6 digit sesi Spin Wheel member">
+                        <svg class="w-3.5 h-3.5 text-[#102F15] dark:text-[#D8CBB7]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        <span>Kode Spin</span>
+                    </button>
+
                     <button type="button" wire:click="openOpenBillsModal"
                         class="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] hover:bg-stone-50 dark:hover:bg-white/10 text-stone-800 dark:text-stone-200 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                         title="Lihat daftar pesanan meja yang belum dibayar">
@@ -249,6 +259,7 @@
     @include('livewire.pos.partials.modal-availability')
     @include('livewire.pos.partials.modal-open-bills')
     @include('livewire.pos.partials.modal-self-orders')
+    @include('livewire.pos.partials.modal-spin-code')
 </div>
 
 @push('scripts')

@@ -9,7 +9,10 @@ use App\Models\Addon;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\CashierShift;
+use App\Models\Customer;
 use App\Models\Setting;
+use App\Models\SpinSession;
+use App\Services\LoyaltyService;
 use App\Services\TaxService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -62,6 +65,15 @@ class PosIndex extends Component
     public $voucherDiscountAmount = 0;
     public $voucherError = '';
     public $customerActiveVouchers = [];
+
+    // Cashier Spin Wheel Session Code Modal State
+    public $showSpinCodeModal = false;
+    public $spinMemberSearch = '';
+    public $spinMemberResults = [];
+    public $selectedSpinMember = null;
+    public $generatedSpinCode = '';
+    public $generatedSpinExpiresAtTs = null;
+    public $spinCodeModalError = '';
 
     // Shift Management State
     public $activeShift = null;
@@ -1596,6 +1608,141 @@ class PosIndex extends Component
 
         $label = $statusLabels[$newStatus] ?? $newStatus;
         $this->notify('success', "Status pesanan {$transaction->invoice_number} diubah menjadi: {$label}.");
+    }
+
+    public function openSpinCodeModal()
+    {
+        $this->spinCodeModalError = '';
+        $this->spinMemberSearch = '';
+        $this->spinMemberResults = [];
+        $this->selectedSpinMember = null;
+        $this->generatedSpinCode = '';
+        $this->generatedSpinExpiresAtTs = null;
+        $this->showSpinCodeModal = true;
+
+        if ($this->customerId) {
+            $this->selectSpinMember((int) $this->customerId);
+        }
+    }
+
+    public function closeSpinCodeModal()
+    {
+        $this->showSpinCodeModal = false;
+        $this->spinCodeModalError = '';
+    }
+
+    public function updatedSpinMemberSearch()
+    {
+        $this->spinCodeModalError = '';
+        $q = trim((string) $this->spinMemberSearch);
+        if (mb_strlen($q) < 2) {
+            $this->spinMemberResults = [];
+            return;
+        }
+
+        $normalized = LoyaltyService::normalizePhone($q);
+        $this->spinMemberResults = Customer::query()
+            ->where(function ($query) use ($q, $normalized) {
+                $query->where('name', 'like', '%' . $q . '%')
+                      ->orWhere('phone', 'like', '%' . $q . '%');
+                if ($normalized !== '') {
+                    $query->orWhere('phone', 'like', '%' . $normalized . '%');
+                }
+            })
+            ->orderByDesc('points_balance')
+            ->limit(6)
+            ->get(['id', 'name', 'phone', 'points_balance'])
+            ->map(fn ($c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'phone' => $c->phone,
+                'points_balance' => (int) $c->points_balance,
+            ])
+            ->toArray();
+    }
+
+    public function selectSpinMember(int $customerId)
+    {
+        $this->spinCodeModalError = '';
+        $customer = Customer::find($customerId);
+        if (!$customer) {
+            $this->spinCodeModalError = 'Data member tidak ditemukan.';
+            return;
+        }
+
+        $this->selectedSpinMember = [
+            'id' => $customer->id,
+            'name' => $customer->name,
+            'phone' => $customer->phone,
+            'points_balance' => (int) $customer->points_balance,
+        ];
+        $this->spinMemberResults = [];
+        $this->spinMemberSearch = '';
+
+        // Cek apakah sudah ada sesi aktif yang belum kedaluwarsa
+        $activeSession = \App\Models\SpinSession::where('customer_id', $customer->id)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->latest('id')
+            ->first();
+
+        if ($activeSession) {
+            $this->generatedSpinCode = $activeSession->code;
+            $this->generatedSpinExpiresAtTs = $activeSession->expires_at->timestamp;
+        } else {
+            $this->generatedSpinCode = '';
+            $this->generatedSpinExpiresAtTs = null;
+        }
+    }
+
+    public function clearSpinMember()
+    {
+        $this->selectedSpinMember = null;
+        $this->generatedSpinCode = '';
+        $this->generatedSpinExpiresAtTs = null;
+        $this->spinCodeModalError = '';
+    }
+
+    public function generateCustomerSpinCode()
+    {
+        $this->spinCodeModalError = '';
+        if (!$this->selectedSpinMember || empty($this->selectedSpinMember['id'])) {
+            $this->spinCodeModalError = 'Pilih member terlebih dahulu.';
+            return;
+        }
+
+        $customer = Customer::find($this->selectedSpinMember['id']);
+        if (!$customer) {
+            $this->spinCodeModalError = 'Data member tidak ditemukan.';
+            return;
+        }
+
+        $spinCost = LoyaltyService::getSpinCostPoints();
+        if ((int) $customer->points_balance < $spinCost) {
+            $this->spinCodeModalError = "Poin member belum cukup ({$customer->points_balance} / {$spinCost} poin).";
+            return;
+        }
+
+        $session = LoyaltyService::generateSpinSession($customer, auth()->user(), LoyaltyService::SPIN_SESSION_TTL_MINUTES);
+        $this->selectedSpinMember['points_balance'] = (int) $customer->points_balance;
+        $this->generatedSpinCode = $session->code;
+        $this->generatedSpinExpiresAtTs = $session->expires_at->timestamp;
+    }
+
+    public function revokeCustomerSpinCode()
+    {
+        if (!$this->selectedSpinMember || empty($this->selectedSpinMember['id'])) {
+            return;
+        }
+
+        $customer = Customer::find($this->selectedSpinMember['id']);
+        if ($customer) {
+            LoyaltyService::revokeActiveSpinSessions($customer, auth()->user());
+        }
+
+        $this->generatedSpinCode = '';
+        $this->generatedSpinExpiresAtTs = null;
+        $this->spinCodeModalError = '';
     }
 
     public function render()
