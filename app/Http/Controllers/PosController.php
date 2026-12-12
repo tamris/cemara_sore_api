@@ -61,31 +61,50 @@ class PosController extends Controller
         ]);
     }
 
-    public function rawbtKitchen($invoice)
+    public function rawbtKitchen(Request $request, $invoice)
     {
-        $transaction = Transaction::with(['details.product', 'user'])
+        $transaction = Transaction::with(['details.product.category', 'user'])
             ->where('invoice_number', $invoice)
             ->firstOrFail();
 
+        $station = in_array($request->query('station'), ['bar', 'kitchen'], true)
+            ? $request->query('station')
+            : null;
+
         $setting = Setting::first();
-        $rawbt = base64_encode(ReceiptPrintService::buildKitchenEscPos($transaction, $setting));
+        $rawbt = base64_encode(ReceiptPrintService::buildKitchenEscPos($transaction, $setting, $station));
 
         return response()->json([
             'status' => 'success',
             'invoice' => $invoice,
+            'station' => $station ?? 'all',
             'rawbt' => $rawbt,
         ]);
     }
 
-    public function printKitchen($invoice)
+    public function printKitchen(Request $request, $invoice)
     {
-        $transaction = Transaction::with(['details.product', 'user'])
+        $transaction = Transaction::with(['details.product.category', 'user'])
             ->where('invoice_number', $invoice)
             ->firstOrFail();
 
-        $setting = Setting::first();
-        $rawbtKitchenBase64 = base64_encode(ReceiptPrintService::buildKitchenEscPos($transaction, $setting));
+        $stationFilter = in_array($request->query('station'), ['bar', 'kitchen'], true)
+            ? $request->query('station')
+            : 'all';
 
-        return view('pos.print-kitchen', compact('transaction', 'setting', 'rawbtKitchenBase64'));
+        $setting = Setting::first();
+        $split = ReceiptPrintService::splitDetailsByStation($transaction);
+        $rawbtKitchenBase64 = base64_encode(
+            ReceiptPrintService::buildKitchenEscPos($transaction, $setting, $stationFilter === 'all' ? null : $stationFilter)
+        );
+
+        return view('pos.print-kitchen', [
+            'transaction' => $transaction,
+            'setting' => $setting,
+            'rawbtKitchenBase64' => $rawbtKitchenBase64,
+            'barItems' => $split['bar'],
+            'kitchenItems' => $split['kitchen'],
+            'stationFilter' => $stationFilter,
+        ]);
     }
 }

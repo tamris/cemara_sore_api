@@ -1448,6 +1448,13 @@ class PosIndex extends Component
             // Potong stok bahan baku otomatis sesuai resep HPP (non-blocking & idempotent)
             app(\App\Services\IngredientService::class)->deductStockForTransaction($transaction);
 
+            // Auto-dispatch tiket ke Printer LAN/WiFi Barista & Dapur jika dikonfigurasi (non-blocking)
+            try {
+                \App\Services\ReceiptPrintService::dispatchStationLanPrints($transaction);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('[LAN Print Dispatch] ' . $e->getMessage());
+            }
+
             if ($this->activeShift) {
                 $this->activeShift->recalculateTotals();
             }

@@ -10,7 +10,12 @@ class Category extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['name', 'description', 'is_active'];
+    protected $fillable = ['name', 'description', 'station', 'is_active'];
+
+    public function getStationLabelAttribute(): string
+    {
+        return ($this->station ?? 'bar') === 'kitchen' ? 'Dapur (Makanan)' : 'Barista (Minuman)';
+    }
 
     protected $casts = [
         'is_active' => 'boolean',

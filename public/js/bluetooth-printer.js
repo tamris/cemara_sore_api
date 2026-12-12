@@ -162,7 +162,7 @@ class PosThermalPrinter {
             }
             throw new Error('Browser Anda belum mendukung Web Bluetooth. Gunakan Google Chrome.');
         }
-
+ 
         try {
             this.btDevice = await navigator.bluetooth.requestDevice({
                 acceptAllDevices: true,

@@ -20,6 +20,7 @@ class CategoryIndex extends Component
     public $categoryId;
     public $name = '';
     public $description = '';
+    public $station = 'bar'; // 'bar' | 'kitchen'
     public $is_active = true;
     public $isEdit = false;
     public $showModal = false;
@@ -27,6 +28,7 @@ class CategoryIndex extends Component
     protected $rules = [
         'name' => 'required|min:3',
         'description' => 'nullable',
+        'station' => 'required|in:bar,kitchen',
         'is_active' => 'boolean',
     ];
 
@@ -81,6 +83,7 @@ class CategoryIndex extends Component
     public function resetForm()
     {
         $this->reset(['name', 'description', 'categoryId', 'isEdit']);
+        $this->station = 'bar';
         $this->is_active = true;
         $this->resetValidation();
     }
@@ -97,6 +100,7 @@ class CategoryIndex extends Component
         $data = [
             'name' => $this->name,
             'description' => $this->description,
+            'station' => $this->station === 'kitchen' ? 'kitchen' : 'bar',
             'is_active' => (bool) $this->is_active,
         ];
 
@@ -127,6 +131,7 @@ class CategoryIndex extends Component
         $this->categoryId = $category->id;
         $this->name = $category->name;
         $this->description = $category->description;
+        $this->station = $category->station === 'kitchen' ? 'kitchen' : 'bar';
         $this->is_active = (bool) $category->is_active;
         $this->isEdit = true;
         $this->showModal = true;

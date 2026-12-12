@@ -200,13 +200,106 @@
 
                                     <div class="p-4 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02] flex items-center justify-between gap-3">
                                         <div>
-                                            <span class="block text-xs font-semibold text-stone-900 dark:text-white">Tiket Dapur / Bar</span>
-                                            <span class="text-[11px] text-stone-500 dark:text-stone-400">Otomatis cetak tiket pesanan</span>
+                                            <span class="block text-xs font-semibold text-stone-900 dark:text-white">Tiket Barista &amp; Dapur</span>
+                                            <span class="text-[11px] text-stone-500 dark:text-stone-400">Otomatis pisah cetak minuman &amp; makanan</span>
                                         </div>
                                         <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                             <input type="checkbox" wire:model.live="auto_print_kitchen" class="sr-only peer">
                                             <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer dark:bg-white/20 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:peer-checked:after:bg-[#0D1A0F] after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#102F15] dark:peer-checked:bg-[#D8CBB7]"></div>
                                         </label>
+                                    </div>
+                                </div>
+
+                                {{-- PERANGKAT & ROUTING 3 PRINTER (KASIR, BARISTA, DAPUR) --}}
+                                <div class="space-y-2.5 pt-2">
+                                    <div>
+                                        <span class="block text-xs font-semibold text-stone-900 dark:text-white">Perangkat &amp; Routing Printer (Hingga 3 Printer)</span>
+                                        <span class="text-[11px] text-stone-500 dark:text-stone-400">Atur apakah Barista &amp; Dapur ikut printer kasir (1 printer) atau cetak langsung ke printer LAN/WiFi masing-masing.</span>
+                                    </div>
+
+                                    <div class="space-y-2.5">
+                                        {{-- Slot 1: Printer Kasir --}}
+                                        <div class="p-3.5 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02] space-y-2.5">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                <div>
+                                                    <span class="text-xs font-semibold text-stone-900 dark:text-white">1. Printer Kasir (Struk Customer)</span>
+                                                    <span class="block text-[11px] text-stone-500 dark:text-stone-400">Default via Bluetooth / RawBT / Browser Print</span>
+                                                </div>
+                                                <select wire:model.live="printer_cashier_mode"
+                                                    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer">
+                                                    <option value="browser">Bluetooth / RawBT / Browser</option>
+                                                    <option value="lan">Printer LAN / WiFi (IP:9100)</option>
+                                                </select>
+                                            </div>
+                                            @if($printer_cashier_mode === 'lan')
+                                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                                    <input type="text" wire:model="printer_cashier_ip" placeholder="IP Printer (misal: 192.168.1.200)"
+                                                        class="flex-1 min-w-[160px] px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white">
+                                                    <input type="number" wire:model="printer_cashier_port" placeholder="9100"
+                                                        class="w-20 px-2.5 py-1.5 text-xs font-mono text-center rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white">
+                                                    <button type="button" wire:click="testLanPrinter('cashier')"
+                                                        class="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-semibold text-stone-700 dark:text-stone-200 cursor-pointer">
+                                                        Tes Cetak
+                                                    </button>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        {{-- Slot 2: Printer Barista (Minuman) --}}
+                                        <div class="p-3.5 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02] space-y-2.5">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                <div>
+                                                    <span class="text-xs font-semibold text-stone-900 dark:text-white">2. Printer Barista (Minuman)</span>
+                                                    <span class="block text-[11px] text-stone-500 dark:text-stone-400">Mencetak item dari kategori bertag Barista</span>
+                                                </div>
+                                                <select wire:model.live="printer_bar_mode"
+                                                    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer">
+                                                    <option value="follow_cashier">Ikut Printer Kasir (1 Printer)</option>
+                                                    <option value="lan">Printer LAN / WiFi Terpisah</option>
+                                                    <option value="disabled">Nonaktif</option>
+                                                </select>
+                                            </div>
+                                            @if($printer_bar_mode === 'lan')
+                                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                                    <input type="text" wire:model="printer_bar_ip" placeholder="IP Printer Barista (misal: 192.168.1.201)"
+                                                        class="flex-1 min-w-[160px] px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white">
+                                                    <input type="number" wire:model="printer_bar_port" placeholder="9100"
+                                                        class="w-20 px-2.5 py-1.5 text-xs font-mono text-center rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white">
+                                                    <button type="button" wire:click="testLanPrinter('bar')"
+                                                        class="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-semibold text-stone-700 dark:text-stone-200 cursor-pointer">
+                                                        Tes Cetak
+                                                    </button>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        {{-- Slot 3: Printer Dapur (Makanan) --}}
+                                        <div class="p-3.5 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/60 dark:bg-white/[0.02] space-y-2.5">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                <div>
+                                                    <span class="text-xs font-semibold text-stone-900 dark:text-white">3. Printer Dapur (Makanan)</span>
+                                                    <span class="block text-[11px] text-stone-500 dark:text-stone-400">Mencetak item dari kategori bertag Dapur</span>
+                                                </div>
+                                                <select wire:model.live="printer_kitchen_mode"
+                                                    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white cursor-pointer">
+                                                    <option value="follow_cashier">Ikut Printer Kasir (1 Printer)</option>
+                                                    <option value="lan">Printer LAN / WiFi Terpisah</option>
+                                                    <option value="disabled">Nonaktif</option>
+                                                </select>
+                                            </div>
+                                            @if($printer_kitchen_mode === 'lan')
+                                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                                    <input type="text" wire:model="printer_kitchen_ip" placeholder="IP Printer Dapur (misal: 192.168.1.202)"
+                                                        class="flex-1 min-w-[160px] px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white">
+                                                    <input type="number" wire:model="printer_kitchen_port" placeholder="9100"
+                                                        class="w-20 px-2.5 py-1.5 text-xs font-mono text-center rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] text-stone-900 dark:text-white">
+                                                    <button type="button" wire:click="testLanPrinter('kitchen')"
+                                                        class="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-[#1B2220] hover:bg-stone-100 dark:hover:bg-white/10 text-xs font-semibold text-stone-700 dark:text-stone-200 cursor-pointer">
+                                                        Tes Cetak
+                                                    </button>
+                                                </div>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                             </section>

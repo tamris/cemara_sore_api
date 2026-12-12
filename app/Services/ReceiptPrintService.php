@@ -437,10 +437,43 @@ class ReceiptPrintService
     }
 
     /**
-     * Format Tiket Pesanan Khusus Dapur / Kitchen / Barista (Tanpa info harga)
+     * Pisahkan item transaksi berdasarkan stasiun kategori ('bar' = Barista/Minuman, 'kitchen' = Dapur/Makanan)
      */
-    public static function buildKitchenEscPos(Transaction $transaction, ?Setting $setting = null): string
+    public static function splitDetailsByStation(Transaction $transaction): array
     {
+        $transaction->loadMissing('details.product.category');
+
+        $bar = collect();
+        $kitchen = collect();
+
+        foreach ($transaction->details as $detail) {
+            $station = $detail->product?->category?->station ?? 'bar';
+            if ($station === 'kitchen') {
+                $kitchen->push($detail);
+            } else {
+                $bar->push($detail);
+            }
+        }
+
+        return [
+            'bar' => $bar,
+            'kitchen' => $kitchen,
+        ];
+    }
+
+    /**
+     * Bangun ESC/POS tiket untuk 1 stasiun spesifik ('bar' atau 'kitchen').
+     * Mengembalikan null jika stasiun tersebut tidak memiliki item (anti kertas kosong).
+     */
+    public static function buildStationTicketEscPos(Transaction $transaction, string $station, ?Setting $setting = null): ?string
+    {
+        $split = self::splitDetailsByStation($transaction);
+        $items = $station === 'kitchen' ? $split['kitchen'] : $split['bar'];
+
+        if ($items->isEmpty()) {
+            return null;
+        }
+
         if (!$setting) {
             $setting = Setting::first();
         }
@@ -453,11 +486,13 @@ class ReceiptPrintService
         $DOUBLE_HEIGHT = $esc . "!\x10";
         $RESET_BOLD = $esc . "E\x00" . $esc . "G\x00";
 
+        $headerTitle = $station === 'kitchen' ? '*** TIKET DAPUR ***' : '*** TIKET BARISTA ***';
+
         $raw = $INIT . $RESET_BOLD . $FONT_NORMAL;
 
-        // 1. HEADER DAPUR / KITCHEN
+        // 1. HEADER STASIUN
         $raw .= $ALIGN_CENTER;
-        $raw .= "*** TIKET DAPUR ***\n";
+        $raw .= $headerTitle . "\n";
         $raw .= strtoupper($setting->shop_name ?? 'POS CAFE') . "\n";
         $raw .= $DOUBLE_HEIGHT . "ORDER " . $transaction->order_number . $FONT_NORMAL . "\n";
         $raw .= "--------------------------------\n";
@@ -481,14 +516,13 @@ class ReceiptPrintService
         }
         $raw .= "--------------------------------\n";
 
-        // 4. DAFTAR ITEM PESANAN UNTUK BARISTA / CHEF
+        // 4. DAFTAR ITEM KHUSUS STASIUN INI
         $raw .= $ALIGN_LEFT;
         $totalItems = 0;
-        foreach ($transaction->details as $detail) {
+        foreach ($items as $detail) {
             $productName = $detail->product->name ?? 'Item';
             $totalItems += (int) $detail->quantity;
 
-            // Baris Item (Ukuran Normal Hemat Tempat)
             $raw .= $detail->quantity . "x  " . $productName . "\n";
 
             if (!empty($detail->addons)) {
@@ -497,7 +531,6 @@ class ReceiptPrintService
                 }
             }
 
-            // Catatan Khusus Menu
             if (!empty($detail->notes)) {
                 $raw .= " >> CTTN: " . $detail->notes . "\n";
             }
@@ -508,11 +541,138 @@ class ReceiptPrintService
         $raw .= self::line32("TOTAL ITEM", $totalItems . " Menu") . "\n";
         $raw .= "--------------------------------\n";
 
-        // 6. FOOTER DAPUR
+        // 6. FOOTER
         $raw .= $ALIGN_CENTER;
         $raw .= "-- SEGERA DISIAPKAN --\n";
         $raw .= "\n\n\n\n\x1d\x56\x00";
 
         return $raw;
+    }
+
+    /**
+     * Format Tiket Pesanan Barista & Dapur (Otomatis pisah per stasiun, lewati stasiun yang kosong)
+     */
+    public static function buildKitchenEscPos(Transaction $transaction, ?Setting $setting = null, ?string $station = null): string
+    {
+        if (!$setting) {
+            $setting = Setting::first();
+        }
+
+        if ($station === 'bar' || $station === 'kitchen') {
+            return self::buildStationTicketEscPos($transaction, $station, $setting) ?? '';
+        }
+
+        $chunks = [];
+        if (($setting->printer_bar_mode ?? 'follow_cashier') !== 'disabled') {
+            $barRaw = self::buildStationTicketEscPos($transaction, 'bar', $setting);
+            if ($barRaw !== null) {
+                $chunks[] = $barRaw;
+            }
+        }
+        if (($setting->printer_kitchen_mode ?? 'follow_cashier') !== 'disabled') {
+            $kitchenRaw = self::buildStationTicketEscPos($transaction, 'kitchen', $setting);
+            if ($kitchenRaw !== null) {
+                $chunks[] = $kitchenRaw;
+            }
+        }
+
+        return implode('', $chunks);
+    }
+
+    /**
+     * Bangun struk tes cetak singkat untuk verifikasi koneksi Printer LAN/WiFi (Port 9100)
+     */
+    public static function buildTestPrintEscPos(string $stationLabel, ?Setting $setting = null): string
+    {
+        if (!$setting) {
+            $setting = Setting::first();
+        }
+
+        $esc = "\x1b";
+        $raw = $esc . "@" . $esc . "E\x00" . $esc . "G\x00" . $esc . "!\x00";
+        $raw .= $esc . "a\x01";
+        $raw .= "*** TES CETAK PRINTER ***\n";
+        $raw .= strtoupper($setting->shop_name ?? 'CEMARA SORE') . "\n";
+        $raw .= "--------------------------------\n";
+        $raw .= "Stasiun: " . strtoupper($stationLabel) . "\n";
+        $raw .= "Waktu  : " . now()->format('d/m/Y H:i:s') . "\n";
+        $raw .= "Status : KONEKSI LAN OK\n";
+        $raw .= "--------------------------------\n";
+        $raw .= "\n\n\n\x1d\x56\x00";
+
+        return $raw;
+    }
+
+    /**
+     * Kirim raw ESC/POS langsung ke Printer Thermal LAN/WiFi melalui TCP Socket (Default Port 9100)
+     */
+    public static function sendRawToLanPrinter(string $ip, int $port, string $rawEscPos, int $timeout = 3): array
+    {
+        $ip = trim($ip);
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return ['success' => false, 'message' => "Alamat IP printer '{$ip}' tidak valid (gunakan IPv4, misal 192.168.1.201)."];
+        }
+
+        $port = ($port >= 1 && $port <= 65535) ? $port : 9100;
+
+        $errno = 0;
+        $errstr = '';
+        $socket = @fsockopen($ip, $port, $errno, $errstr, $timeout);
+        if (!$socket) {
+            return [
+                'success' => false,
+                'message' => "Gagal terhubung ke printer {$ip}:{$port} ({$errstr}). Pastikan printer menyala dan satu jaringan WiFi/LAN.",
+            ];
+        }
+
+        try {
+            stream_set_timeout($socket, $timeout);
+            $written = @fwrite($socket, $rawEscPos);
+            if ($written === false) {
+                return ['success' => false, 'message' => "Gagal mengirim data cetak ke {$ip}:{$port}."];
+            }
+            return ['success' => true, 'message' => "Berhasil mengirim cetak ke {$ip}:{$port}."];
+        } finally {
+            @fclose($socket);
+        }
+    }
+
+    /**
+     * Otomatis kirim tiket Barista & Dapur ke printer LAN masing-masing jika dikonfigurasi mode 'lan'
+     */
+    public static function dispatchStationLanPrints(Transaction $transaction, ?Setting $setting = null): array
+    {
+        if (!$setting) {
+            $setting = Setting::first();
+        }
+        if (!$setting) {
+            return [];
+        }
+
+        $results = [];
+
+        if (($setting->printer_bar_mode ?? 'follow_cashier') === 'lan' && !empty($setting->printer_bar_ip)) {
+            $rawBar = self::buildStationTicketEscPos($transaction, 'bar', $setting);
+            if ($rawBar !== null) {
+                $results['bar'] = self::sendRawToLanPrinter(
+                    $setting->printer_bar_ip,
+                    (int) ($setting->printer_bar_port ?: 9100),
+                    $rawBar
+                );
+            }
+        }
+
+        if (($setting->printer_kitchen_mode ?? 'follow_cashier') === 'lan' && !empty($setting->printer_kitchen_ip)) {
+            $rawKitchen = self::buildStationTicketEscPos($transaction, 'kitchen', $setting);
+            if ($rawKitchen !== null) {
+                $results['kitchen'] = self::sendRawToLanPrinter(
+                    $setting->printer_kitchen_ip,
+                    (int) ($setting->printer_kitchen_port ?: 9100),
+                    $rawKitchen
+                );
+            }
+        }
+
+        return $results;
     }
 }

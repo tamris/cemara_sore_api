@@ -66,6 +66,7 @@
                             <tr>
                                 <th class="px-5 py-3 w-14">No</th>
                                 <th class="px-5 py-3">Nama Kategori</th>
+                                <th class="px-5 py-3">Tujuan Cetak</th>
                                 <th class="px-5 py-3">Deskripsi</th>
                                 <th class="px-5 py-3 text-right">Jumlah Menu</th>
                                 <th class="px-5 py-3 text-center">Status</th>
@@ -77,6 +78,19 @@
                                 <tr class="hover:bg-stone-50/80 dark:hover:bg-white/[0.02] transition-colors {{ $category->trashed() ? 'opacity-65' : '' }}">
                                     <td class="px-5 py-3.5 text-stone-400 font-mono tabular-nums">{{ $categories->firstItem() + $index }}</td>
                                     <td class="px-5 py-3.5 font-medium text-stone-900 dark:text-stone-100 whitespace-nowrap">{{ $category->name }}</td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap">
+                                        @if(($category->station ?? 'bar') === 'kitchen')
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                <span>Dapur</span>
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#102F15]/[0.07] text-[#102F15] dark:bg-[#D8CBB7]/15 dark:text-[#D8CBB7]">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-[#102F15] dark:bg-[#D8CBB7]"></span>
+                                                <span>Barista</span>
+                                            </span>
+                                        @endif
+                                    </td>
                                     <td class="px-5 py-3.5 text-stone-500 dark:text-stone-400">
                                         <div class="truncate max-w-[280px]">{{ $category->description ?: '-' }}</div>
                                     </td>
@@ -120,7 +134,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-xs text-stone-400">
+                                    <td colspan="7" class="px-6 py-12 text-center text-xs text-stone-400">
                                         {{ $statusFilter === 'trashed' ? 'Arsip kosong.' : 'Tidak ada kategori ditemukan.' }}
                                     </td>
                                 </tr>
@@ -162,6 +176,26 @@
                                 <input type="text" id="name" wire:model="name" placeholder="Contoh: Espresso & Coffee"
                                        class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-white/10 bg-white dark:bg-white/[0.03] text-stone-900 dark:text-stone-100 focus:outline-none focus:border-[#102F15] dark:focus:border-[#D8CBB7]">
                                 @error('name') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1.5">Tujuan Cetak Tiket <span class="text-rose-500">*</span></label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <button type="button" wire:click="$set('station', 'bar')"
+                                            class="p-3 rounded-xl border text-left transition-colors cursor-pointer {{ $station === 'bar'
+                                                ? 'border-[#102F15] dark:border-[#D8CBB7] bg-[#102F15]/[0.05] dark:bg-[#D8CBB7]/10'
+                                                : 'border-stone-200 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:border-stone-300 dark:hover:border-white/20' }}">
+                                        <div class="text-xs font-semibold text-stone-900 dark:text-white">Barista</div>
+                                        <div class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Minuman / Bar</div>
+                                    </button>
+                                    <button type="button" wire:click="$set('station', 'kitchen')"
+                                            class="p-3 rounded-xl border text-left transition-colors cursor-pointer {{ $station === 'kitchen'
+                                                ? 'border-[#102F15] dark:border-[#D8CBB7] bg-[#102F15]/[0.05] dark:bg-[#D8CBB7]/10'
+                                                : 'border-stone-200 dark:border-white/10 bg-white dark:bg-white/[0.02] hover:border-stone-300 dark:hover:border-white/20' }}">
+                                        <div class="text-xs font-semibold text-stone-900 dark:text-white">Dapur</div>
+                                        <div class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Makanan / Kitchen</div>
+                                    </button>
+                                </div>
                             </div>
 
                             <div>

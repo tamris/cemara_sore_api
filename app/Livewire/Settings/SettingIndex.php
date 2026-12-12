@@ -27,6 +27,17 @@ class SettingIndex extends Component
     public $auto_print_receipt = true;
     public $auto_print_kitchen = false;
 
+    // Perangkat & Printer 3 Stasiun (Kasir, Barista, Dapur)
+    public $printer_cashier_mode = 'browser'; // browser | lan
+    public $printer_cashier_ip = '';
+    public $printer_cashier_port = 9100;
+    public $printer_bar_mode = 'follow_cashier'; // follow_cashier | lan | disabled
+    public $printer_bar_ip = '';
+    public $printer_bar_port = 9100;
+    public $printer_kitchen_mode = 'follow_cashier'; // follow_cashier | lan | disabled
+    public $printer_kitchen_ip = '';
+    public $printer_kitchen_port = 9100;
+
     // Logo & Header Struk
     public $shop_logo;
     public $new_logo;
@@ -73,6 +84,15 @@ class SettingIndex extends Component
             $this->wifi_password = $setting->wifi_password;
             $this->auto_print_receipt = (bool) ($setting->auto_print_receipt ?? true);
             $this->auto_print_kitchen = (bool) ($setting->auto_print_kitchen ?? false);
+            $this->printer_cashier_mode = $setting->printer_cashier_mode ?: 'browser';
+            $this->printer_cashier_ip = $setting->printer_cashier_ip ?? '';
+            $this->printer_cashier_port = (int) ($setting->printer_cashier_port ?: 9100);
+            $this->printer_bar_mode = $setting->printer_bar_mode ?: 'follow_cashier';
+            $this->printer_bar_ip = $setting->printer_bar_ip ?? '';
+            $this->printer_bar_port = (int) ($setting->printer_bar_port ?: 9100);
+            $this->printer_kitchen_mode = $setting->printer_kitchen_mode ?: 'follow_cashier';
+            $this->printer_kitchen_ip = $setting->printer_kitchen_ip ?? '';
+            $this->printer_kitchen_port = (int) ($setting->printer_kitchen_port ?: 9100);
             $this->shop_logo = $setting->shop_logo;
             $this->show_logo_receipt = (bool) ($setting->show_logo_receipt ?? true);
             $this->point_enabled = (bool) ($setting->point_enabled ?? true);
@@ -166,6 +186,15 @@ class SettingIndex extends Component
             'wifi_password' => $this->wifi_password,
             'auto_print_receipt' => $this->auto_print_receipt,
             'auto_print_kitchen' => $this->auto_print_kitchen,
+            'printer_cashier_mode' => in_array($this->printer_cashier_mode, ['browser', 'lan'], true) ? $this->printer_cashier_mode : 'browser',
+            'printer_cashier_ip' => trim((string) $this->printer_cashier_ip) ?: null,
+            'printer_cashier_port' => max(1, min(65535, (int) ($this->printer_cashier_port ?: 9100))),
+            'printer_bar_mode' => in_array($this->printer_bar_mode, ['follow_cashier', 'lan', 'disabled'], true) ? $this->printer_bar_mode : 'follow_cashier',
+            'printer_bar_ip' => trim((string) $this->printer_bar_ip) ?: null,
+            'printer_bar_port' => max(1, min(65535, (int) ($this->printer_bar_port ?: 9100))),
+            'printer_kitchen_mode' => in_array($this->printer_kitchen_mode, ['follow_cashier', 'lan', 'disabled'], true) ? $this->printer_kitchen_mode : 'follow_cashier',
+            'printer_kitchen_ip' => trim((string) $this->printer_kitchen_ip) ?: null,
+            'printer_kitchen_port' => max(1, min(65535, (int) ($this->printer_kitchen_port ?: 9100))),
             'show_logo_receipt' => (bool) $this->show_logo_receipt,
             'point_enabled' => (bool) $this->point_enabled,
             'point_spend_per_point' => max(0, (int) $this->point_spend_per_point),
@@ -295,6 +324,27 @@ class SettingIndex extends Component
         } catch (\Throwable $e) {
             // Ignore error gracefully
         }
+    }
+
+    public function testLanPrinter(string $station)
+    {
+        $this->ensureAdmin();
+
+        $map = [
+            'cashier' => ['label' => 'Kasir (Struk Customer)', 'ip' => $this->printer_cashier_ip, 'port' => (int) ($this->printer_cashier_port ?: 9100)],
+            'bar' => ['label' => 'Barista (Minuman)', 'ip' => $this->printer_bar_ip, 'port' => (int) ($this->printer_bar_port ?: 9100)],
+            'kitchen' => ['label' => 'Dapur (Makanan)', 'ip' => $this->printer_kitchen_ip, 'port' => (int) ($this->printer_kitchen_port ?: 9100)],
+        ];
+
+        if (!isset($map[$station])) {
+            return;
+        }
+
+        $cfg = $map[$station];
+        $raw = \App\Services\ReceiptPrintService::buildTestPrintEscPos($cfg['label']);
+        $res = \App\Services\ReceiptPrintService::sendRawToLanPrinter((string) $cfg['ip'], $cfg['port'], $raw);
+
+        session()->flash($res['success'] ? 'success' : 'error', $res['message']);
     }
 
     public function openPrizeModal(?int $id = null)

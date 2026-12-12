@@ -153,79 +153,111 @@
 </head>
 <body>
 
-    <div class="action-bar">
+    <div class="action-bar" style="flex-wrap: wrap;">
         <button onclick="printDirect()" class="action-btn btn-direct">
             <svg style="width: 16px; height: 16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m7 7 10 10-5 5V2l5 5L7 17"></path>
             </svg>
-            <span>Cetak Langsung (Bluetooth/USB)</span>
+            <span>Cetak Langsung</span>
         </button>
         <button onclick="window.print()" class="action-btn btn-browser">
             <span>🖨️ Cetak Tab</span>
         </button>
     </div>
 
-    <div class="receipt-card">
-        <div class="header">
-            <div class="title">*** TIKET DAPUR ***</div>
-            <div>{{ strtoupper($setting->shop_name ?? 'POS CAFE') }}</div>
-            <div style="font-size: 22px; font-weight: 700; letter-spacing: 1px; margin-top: 6px;">ORDER {{ $transaction->order_number }}</div>
+    @php
+        $tickets = [];
+        if (($stationFilter ?? 'all') !== 'kitchen' && isset($barItems) && $barItems->isNotEmpty()) {
+            $tickets[] = ['key' => 'bar', 'title' => '*** TIKET BARISTA ***', 'items' => $barItems];
+        }
+        if (($stationFilter ?? 'all') !== 'bar' && isset($kitchenItems) && $kitchenItems->isNotEmpty()) {
+            $tickets[] = ['key' => 'kitchen', 'title' => '*** TIKET DAPUR ***', 'items' => $kitchenItems];
+        }
+        if (empty($tickets) && $transaction->details->isNotEmpty()) {
+            $tickets[] = ['key' => 'all', 'title' => '*** TIKET PESANAN ***', 'items' => $transaction->details];
+        }
+    @endphp
+
+    @if(isset($barItems, $kitchenItems) && $barItems->isNotEmpty() && $kitchenItems->isNotEmpty())
+        <div class="action-bar" style="margin-top: -10px; margin-bottom: 16px;">
+            <a href="{{ route('print.kitchen', $transaction->invoice_number) }}"
+               class="action-btn" style="padding: 6px 12px; font-size: 11.5px; background: {{ ($stationFilter ?? 'all') === 'all' ? '#102F15' : '#e2e8f0' }}; color: {{ ($stationFilter ?? 'all') === 'all' ? '#fff' : '#334155' }};">
+                Semua ({{ $barItems->count() + $kitchenItems->count() }})
+            </a>
+            <a href="{{ route('print.kitchen', ['invoice' => $transaction->invoice_number, 'station' => 'bar']) }}"
+               class="action-btn" style="padding: 6px 12px; font-size: 11.5px; background: {{ ($stationFilter ?? 'all') === 'bar' ? '#102F15' : '#e2e8f0' }}; color: {{ ($stationFilter ?? 'all') === 'bar' ? '#fff' : '#334155' }};">
+                Barista ({{ $barItems->count() }})
+            </a>
+            <a href="{{ route('print.kitchen', ['invoice' => $transaction->invoice_number, 'station' => 'kitchen']) }}"
+               class="action-btn" style="padding: 6px 12px; font-size: 11.5px; background: {{ ($stationFilter ?? 'all') === 'kitchen' ? '#102F15' : '#e2e8f0' }}; color: {{ ($stationFilter ?? 'all') === 'kitchen' ? '#fff' : '#334155' }};">
+                Dapur ({{ $kitchenItems->count() }})
+            </a>
         </div>
+    @endif
 
-        <div class="divider"></div>
+    @foreach($tickets as $tIdx => $ticket)
+        <div class="receipt-card" style="{{ $tIdx > 0 ? 'margin-top: 18px; page-break-before: always;' : '' }}">
+            <div class="header">
+                <div class="title">{{ $ticket['title'] }}</div>
+                <div>{{ strtoupper($setting->shop_name ?? 'POS CAFE') }}</div>
+                <div style="font-size: 22px; font-weight: 700; letter-spacing: 1px; margin-top: 6px;">ORDER {{ $transaction->order_number }}</div>
+            </div>
 
-        <div>
-            <div><strong>No. Nota:</strong> {{ $transaction->invoice_number }}</div>
-            <div><strong>Waktu :</strong> {{ date('d/m/Y H:i:s', strtotime($transaction->created_at)) }}</div>
-            <div><strong>Kasir :</strong> {{ $transaction->user->name ?? 'Kasir' }}</div>
+            <div class="divider"></div>
+
+            <div>
+                <div><strong>No. Nota:</strong> {{ $transaction->invoice_number }}</div>
+                <div><strong>Waktu :</strong> {{ date('d/m/Y H:i:s', strtotime($transaction->created_at)) }}</div>
+                <div><strong>Kasir :</strong> {{ $transaction->user->name ?? 'Kasir' }}</div>
+            </div>
+
+            <div class="order-banner">
+                {{ (($transaction->order_type ?? 'dine_in') === 'dine_in')
+                    ? 'DINE IN' . ($transaction->table_number ? ' (MEJA ' . $transaction->table_number . ')' : '')
+                    : ((($transaction->order_type ?? '') === 'take_away') ? 'TAKE AWAY' : 'DELIVERY') }}
+                @if(!empty($transaction->customer_name))
+                    <div style="font-size: 12px; font-weight: normal; margin-top: 4px;">
+                        Pelanggan: <strong>{{ $transaction->customer_name }}</strong>
+                    </div>
+                @endif
+            </div>
+
+            <div class="divider"></div>
+
+            <div>
+                @php $totalItems = 0; @endphp
+                @foreach($ticket['items'] as $detail)
+                    @php $totalItems += (int) $detail->quantity; @endphp
+                    <div class="item-row">
+                        <div class="item-name">{{ $detail->quantity }}x  {{ $detail->product->name ?? 'Item' }}</div>
+                        @if(!empty($detail->addons))
+                            <div style="font-size: 11px; font-weight: bold; color: #1e293b; padding-left: 12px; margin: 2px 0;">
+                                @foreach($detail->addons as $addon)
+                                    <div>[+] {{ $addon['name'] }}</div>
+                                @endforeach
+                            </div>
+                        @endif
+                        @if(!empty($detail->notes))
+                            <div class="item-note">>> CATATAN: {{ $detail->notes }}</div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="divider"></div>
+
+            <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 14px;">
+                <span>TOTAL ITEM:</span>
+                <span>{{ $totalItems }} Menu</span>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="footer">
+                -- SEGERA DISIAPKAN --
+            </div>
         </div>
-
-        <div class="order-banner">
-            {{ (($transaction->order_type ?? 'dine_in') === 'dine_in')
-                ? 'DINE IN' . ($transaction->table_number ? ' (MEJA ' . $transaction->table_number . ')' : '')
-                : ((($transaction->order_type ?? '') === 'take_away') ? 'TAKE AWAY' : 'DELIVERY') }}
-            @if(!empty($transaction->customer_name))
-                <div style="font-size: 12px; font-weight: normal; margin-top: 4px;">
-                    Pelanggan: <strong>{{ $transaction->customer_name }}</strong>
-                </div>
-            @endif
-        </div>
-
-        <div class="divider"></div>
-
-        <div>
-            @php $totalItems = 0; @endphp
-            @foreach($transaction->details as $detail)
-                @php $totalItems += (int) $detail->quantity; @endphp
-                <div class="item-row">
-                    <div class="item-name">{{ $detail->quantity }}x  {{ $detail->product->name ?? 'Item' }}</div>
-                    @if(!empty($detail->addons))
-                        <div style="font-size: 11px; font-weight: bold; color: #1e293b; padding-left: 12px; margin: 2px 0;">
-                            @foreach($detail->addons as $addon)
-                                <div>[+] {{ $addon['name'] }}</div>
-                            @endforeach
-                        </div>
-                    @endif
-                    @if(!empty($detail->notes))
-                        <div class="item-note">>> CATATAN: {{ $detail->notes }}</div>
-                    @endif
-                </div>
-            @endforeach
-        </div>
-
-        <div class="divider"></div>
-
-        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 14px;">
-            <span>TOTAL ITEM:</span>
-            <span>{{ $totalItems }} Menu</span>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="footer">
-            -- SEGERA DISIAPKAN --
-        </div>
-    </div>
+    @endforeach
 
     <script>
         async function printDirect() {
